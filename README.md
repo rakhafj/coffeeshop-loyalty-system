@@ -1,60 +1,62 @@
 # Tatido Loyalty
 
-Aplikasi loyalitas kedai kopi Tatido di atas Google Sheets dan Google Apps Script.
+A loyalty app for the Tatido coffee shop, built on Google Sheets and Google Apps Script.
 
-Konsep dan istilah dijelaskan di [GLOSSARY.md](GLOSSARY.md). Keputusan arsitektur ada di [docs/adr](docs/adr/), dan rencana kerja ada di [docs/specs](docs/specs/).
+Domain vocabulary is defined in [GLOSSARY.md](GLOSSARY.md). Architectural decisions live in [docs/adr](docs/adr/), and the work plan lives in [docs/specs](docs/specs/).
 
-## Struktur
+## Structure
 
 ```
-src/domain/      inti domain murni: tanpa SpreadsheetApp, bisa diuji di Node
-src/adapters/    satu-satunya kode yang menyentuh API Google
-src/api/         parsing request dan pembentukan respons
-src/main.gas.js  titik masuk doGet/doPost dan pemasangan sheet
-web/             frontend statis (GitHub Pages)
-tests/           tes inti domain lewat seam yang sama
-scripts/         build bundle dan smoke test
+src/domain/      pure domain core: no SpreadsheetApp, testable in Node
+src/adapters/    the only code that touches Google APIs
+src/api/         request parsing and response shaping
+src/main.gas.js  doGet/doPost entry points and sheet provisioning
+web/             static frontend (GitHub Pages)
+tests/           domain core tests at the same seam
+scripts/         bundle build and smoke test
 ```
 
-Inti domain tidak mengimpor API Google. Semua dependensi platform disuntikkan, sehingga aturan bisnis bisa diuji tanpa Apps Script.
+The domain core never imports a Google API. Platform dependencies are injected, so business rules can be tested without Apps Script.
 
-## Pengembangan
+## Development
 
 ```bash
 npm install
-npm test          # tes inti domain
-npm run build     # bundel ke dist/apps-script/Code.gs
-npm run smoke     # jalankan bundle hasil build dengan global Apps Script tiruan
-npm run verify    # ketiganya berurutan
-node scripts/check-deps.mjs   # pastikan inti domain tidak menyentuh API Google
+npm test          # domain core tests
+npm run build     # bundle to dist/apps-script/Code.gs
+npm run smoke     # run the built bundle against stubbed Apps Script globals
+npm run verify    # all three, in order
+node scripts/check-deps.mjs   # assert the domain core never touches Google APIs
 ```
 
-`npm install` membutuhkan dev dependencies. Jika environment menetapkan `NODE_ENV=production`, jalankan `npm install --include=dev`.
+`npm install` needs dev dependencies. If the environment sets `NODE_ENV=production`, run `npm install --include=dev`.
 
-## Penyiapan sekali jalan
+## One-time setup
 
-Langkah-langkah ini butuh akses ke akun Google pemilik dan tidak bisa diotomatiskan dari repo:
+These steps need access to the owner's Google account and cannot be automated from the repo:
 
-1. Buat Spreadsheet kosong, salin ID-nya dari URL.
-2. Buat project Apps Script (`clasp create --type webapp`), lalu isi `scriptId` di `.clasp.json` (contoh ada di `.clasp.json.example`).
-3. Di Apps Script, buka Project Settings → Script Properties, tambahkan `SPREADSHEET_ID` berisi ID dari langkah 1.
-4. Jalankan `npm run build && npx clasp push`.
-5. Deploy sebagai Web App (Execute as: Me, Who has access: Anyone) dan salin URL deployment.
-6. Isi sheet `Admins` dengan email Admin pertama.
+1. Create an Apps Script project **bound to the spreadsheet** (open the sheet → Extensions → Apps Script). A bound project needs no `SPREADSHEET_ID` when run from the editor, because the script can reach its container directly.
+2. If you need to work from a terminal instead, clone the bound project (`npx clasp clone <scriptId>`) and fill in `scriptId` in `.clasp.json` (see `.clasp.json.example`). `clasp` can clone a bound script but cannot create one.
+3. Set the Script Property `SPREADSHEET_ID` to the spreadsheet ID.
+4. Run `npm run build && npx clasp push`.
+5. Deploy as a Web App (Execute as: Me, Who has access: Anyone) and copy the deployment URL.
+6. Fill the `Admins` sheet with the first Admin's email.
 
-Kelima sheet tidak perlu dipasang manual: request pertama ke API akan membuat sheet yang belum ada, di dalam kunci. Fungsi `provisionSheets` tetap tersedia bila ingin menyiapkan lebih dulu.
+Step 3 is not optional even for a bound script: **a bound script loses its "active spreadsheet" when it runs as a web app**, so the deployment falls back to `openById`. Running `provisionSheets` from the editor uses the bound spreadsheet and needs no property.
+
+The five sheets do not need to be created by hand: the first API request creates any missing sheet, inside a lock. The `provisionSheets` function is still available if you want to set them up ahead of time.
 
 ## Deploy
 
-Deploy berjalan lewat GitHub Actions: tes, build, smoke test, `clasp push`, deploy versi, dan publikasi frontend ke GitHub Pages. Secret yang dibutuhkan:
+Deployment runs through GitHub Actions: tests, build, smoke test, `clasp push`, version deploy, and frontend publication to GitHub Pages. Required secrets:
 
-| Secret | Isi |
+| Secret | Contents |
 |---|---|
-| `CLASPRC_JSON` | isi `~/.clasprc.json` hasil `npx clasp login` |
-| `CLASPRC_SCRIPT_ID` | script ID project Apps Script |
-| `CLASPRC_DEPLOYMENT_ID` | id deployment yang URL-nya dipakai frontend |
-| `TATIDO_API_URL` | URL deployment web app, disuntikkan ke `data-api-url` saat deploy |
+| `CLASPRC_JSON` | contents of `~/.clasprc.json` from `npx clasp login` |
+| `CLASPRC_SCRIPT_ID` | Apps Script project script ID |
+| `CLASPRC_DEPLOYMENT_ID` | deployment id whose URL the frontend uses |
+| `TATIDO_API_URL` | web app deployment URL, injected into `data-api-url` at deploy time |
 
-`--deploymentId` dipakai agar URL deployment tidak berubah setiap push. Tanpa itu, frontend akan menunjuk ke versi yang sudah usang.
+`--deploymentId` is used so the deployment URL does not change on every push. Without it, the frontend would point at a stale version.
 
-Repo harus publik agar GitHub Pages tetap gratis. Karena itu kode dan bentuk API terbaca siapa pun; keamanan bergantung pada pemeriksaan izin di server, bukan pada ketidakjelasan kode. Spreadsheet ID disimpan di Script Properties, bukan di repo.
+The repo must be public to keep GitHub Pages free. That means the code and API shape are readable by anyone, so security rests on server-side permission checks, not on obscurity. The Spreadsheet ID lives in Script Properties, not in the repo.

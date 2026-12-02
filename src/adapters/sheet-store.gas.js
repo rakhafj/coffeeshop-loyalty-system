@@ -4,13 +4,39 @@
  * Inilah satu-satunya berkas yang menyentuh API Google Sheets. Inti domain
  * hanya melihat kontrak: ensureSheet, readHeaders, appendRow, readRows.
  */
-export function createSheetStore() {
-  var SPREADSHEET_ID = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
-  if (!SPREADSHEET_ID) {
-    throw new Error('SPREADSHEET_ID belum diisi di Script Properties');
-  }
 
-  var spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
+/**
+ * Menentukan spreadsheet yang dipakai, dari dua konteks berbeda.
+ *
+ * Saat skrip terikat pada spreadsheet dan dijalankan dari editor, menu, atau
+ * dialog, `getActiveSpreadsheet()` mengembalikan spreadsheet induknya dan
+ * SPREADSHEET_ID tidak diperlukan.
+ *
+ * Saat dijalankan sebagai web app, `getActiveSpreadsheet()` mengembalikan null
+ * karena tidak ada dokumen aktif — Apps Script secara eksplisit menyatakan
+ * method ini tidak tersedia untuk web app. Karena itu jalur cadangannya wajib.
+ */
+function resolveSpreadsheet() {
+  var active = null;
+  try {
+    active = SpreadsheetApp.getActiveSpreadsheet();
+  } catch (error) {
+    active = null;
+  }
+  if (active) return active;
+
+  var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!id) {
+    throw new Error(
+      'SPREADSHEET_ID belum diisi di Script Properties. Isi saat skrip tidak terikat ' +
+        'pada spreadsheet, misalnya ketika dipakai sebagai web app.'
+    );
+  }
+  return SpreadsheetApp.openById(id);
+}
+
+export function createSheetStore() {
+  var spreadsheet = resolveSpreadsheet();
 
   function sheetFor(name) {
     var sheet = spreadsheet.getSheetByName(name);

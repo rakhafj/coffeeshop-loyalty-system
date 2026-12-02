@@ -104,6 +104,20 @@ const assertions = [
     JSON.stringify(context.stampedPurchases([{ jumlah_stamp: '3' }])[0].letters) ===
       JSON.stringify(['T', 'A', 'T']),
   ],
+  [
+    'parseParams reads form-urlencoded parameters',
+    context.parseParams({ parameter: { action: 'skeleton' } }).action === 'skeleton',
+  ],
+  [
+    'parseParams reads a JSON body',
+    context.parseParams({ parameter: {}, postData: { contents: '{"action":"skeleton"}' } })
+      .action === 'skeleton',
+  ],
+  [
+    'parseParams tolerates a malformed body',
+    context.parseParams({ parameter: { action: 'x' }, postData: { contents: '{oops' } })
+      .action === 'x',
+  ],
 ];
 
 let failed = 0;

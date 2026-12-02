@@ -20,7 +20,7 @@ const EXPORTS = {
   './src/domain/skeleton.js': ['createSkeletonService'],
   './src/adapters/sheet-store.gas.js': ['createSheetStore'],
   './src/adapters/platform.gas.js': ['createPlatform'],
-  './src/api/handler.gas.js': ['handleRequest'],
+  './src/api/handler.gas.js': ['handleRequest', 'parseParams'],
   './src/main.gas.js': ['doGet', 'doPost', 'buildDependencies', 'provisionSheets'],
 };
 

@@ -2,7 +2,7 @@ import { createSheetStore } from './adapters/sheet-store.gas.js';
 import { createPlatform } from './adapters/platform.gas.js';
 import { createSkeletonService } from './domain/skeleton.js';
 import { SHEETS, missingSheets } from './domain/schema.js';
-import { handleRequest } from './api/handler.gas.js';
+import { handleRequest, parseParams } from './api/handler.gas.js';
 
 /**
  * Titik masuk web app Apps Script.
@@ -11,13 +11,11 @@ import { handleRequest } from './api/handler.gas.js';
  * dengan membuka URL deployment. doPost menerima aksi sebenarnya.
  */
 export function doGet(e) {
-  var params = (e && e.parameter) || {};
-  return handleRequest(params, buildDependencies(), 'skeleton');
+  return handleRequest(parseParams(e), buildDependencies(), 'skeleton');
 }
 
 export function doPost(e) {
-  var params = (e && e.parameter) || {};
-  return handleRequest(params, buildDependencies());
+  return handleRequest(parseParams(e), buildDependencies());
 }
 
 /**
