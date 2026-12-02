@@ -1,15 +1,15 @@
 /**
- * Adaptor kriptografi.
+ * Cryptography adapter.
  *
- * Apps Script tidak menyediakan SHA-256 bawaan, jadi hashing memakai
- * Utilities.computeDigest. Fungsi hash dipakai berulang oleh inti domain
- * untuk memperlambat penebakan PIN.
+ * Apps Script has no built-in SHA-256, so hashing goes through
+ * Utilities.computeDigest. The domain core calls this repeatedly to make PIN
+ * guessing expensive.
  *
- * CATATAN PENTING: token sesi disimpan sebagai hash di sheet, tetapi hash di
- * sini deterministic dan tanpa salt rahasia, sehingga siapa pun yang bisa
- * membaca sheet dan tahu algoritmanya dapat mencocokkan token. Ini diterima
- * karena sheet sudah merupakan batas akses (ADR-0011): orang yang bisa
- * membaca Sessions sudah bisa membaca seluruh data Member.
+ * IMPORTANT: session tokens are stored hashed, but this hash is deterministic
+ * and has no secret salt, so anyone who can read the sheet and knows the
+ * algorithm can match a token. That is accepted because the sheet is already
+ * an access boundary (ADR-0011): whoever can read Sessions can already read
+ * all Member data.
  */
 export function createCrypto() {
   function digest(text) {
@@ -28,9 +28,9 @@ export function createCrypto() {
 
   return {
     digest: digest,
-    // Token di-hash dengan satu putaran; ia sudah acak dan panjang.
+    // Tokens are hashed once; they are already random and long.
     hashToken: function (token) {
-      return digest('sesi:' + String(token));
+      return digest('session:' + String(token));
     },
   };
 }

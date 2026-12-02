@@ -1,8 +1,8 @@
 /**
- * Adaptor platform: jam, id, dan kunci.
+ * Platform adapter: clock, ids, and locking.
  *
- * Kunci dipakai di sekitar setiap operasi tulis. Apps Script tidak punya
- * transaksi, jadi tanpa kunci dua penulisan bersamaan dapat saling menimpa.
+ * The lock wraps every write. Apps Script has no transactions, so without it
+ * two concurrent writes can overwrite each other.
  */
 export function createPlatform() {
   var timeout = 10000;

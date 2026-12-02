@@ -44,17 +44,19 @@ function headerMatches(expected, actual) {
 }
 
 /**
- * Memeriksa keadaan setiap sheet terhadap skema.
+ * Check each sheet against the schema.
  *
- * `missing` berarti sheet belum ada sama sekali dan aman dibuat.
- * `drifted` berarti sheet ada tetapi headernya tidak sesuai — termasuk sheet
- * yang ada tetapi masih kosong. Ini sengaja dipisahkan: sheet yang drifted
- * tidak boleh diperbaiki otomatis, karena menimpa baris pertama akan membuat
- * data di bawahnya kehilangan kolomnya. Pemilik kedai yang memutuskan.
+ * `missing` means the sheet does not exist at all and is safe to create.
+ * `drifted` means the sheet exists but its header does not match — including a
+ * sheet that exists but is still empty. These are kept apart on purpose: a
+ * drifted sheet must never be repaired automatically, because overwriting row
+ * 1 orphans the data below it. The shop owner decides how to fix it.
  *
- * `existingSheetNames` membedakan "belum ada" dari "ada tapi kosong". Tanpa
- * daftar itu, sheet kosong akan dianggap belum ada dan tidak pernah
- * dilaporkan sebagai masalah.
+ * `existingSheetNames` separates "does not exist" from "exists but is empty".
+ * Without that list, an empty sheet would look absent and never be reported.
+ *
+ * Column names stay Indonesian because they are the data already in the sheet
+ * (see ADR-0012); only the surrounding code is in English.
  */
 export function checkSchema(existingHeaders, existingSheetNames) {
   const known = existingSheetNames ? new Set(existingSheetNames) : null;

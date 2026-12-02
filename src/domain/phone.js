@@ -1,35 +1,35 @@
 /**
- * Normalisasi nomor HP Indonesia ke bentuk kanonik `+62…`.
+ * Normalise an Indonesian phone number to the canonical `+62…` form.
  *
- * Menerima bentuk yang wajar ditulis orang: `0812…`, `62812…`, `+62812…`,
- * termasuk spasi, tanda hubung, titik, dan tanda kurung. Hasilnya selalu satu
- * bentuk, sehingga nomor yang sama tidak pernah menjadi dua Member berbeda.
+ * Accepts the forms people actually type: `0812…`, `62812…`, `+62812…`,
+ * including spaces, hyphens, dots, and parentheses. The result is always one
+ * shape, so the same number never becomes two different Members.
  */
 
-const PEMISAH = /[\s\-().]/g;
-const NOMOR_SELULER = /^8\d{8,14}$/;
+const SEPARATORS = /[\s\-().]/g;
+const MOBILE_NUMBER = /^8\d{8,14}$/;
 
 export function normalizePhone(input) {
   if (typeof input !== 'string') {
-    return { ok: false, alasan: 'Nomor HP wajib diisi' };
+    return { ok: false, reason: 'Phone number is required' };
   }
 
-  const bersih = input.replace(PEMISAH, '');
+  const cleaned = input.replace(SEPARATORS, '');
 
-  let sisa;
-  if (bersih.startsWith('+62')) {
-    sisa = bersih.slice(3);
-  } else if (bersih.startsWith('62')) {
-    sisa = bersih.slice(2);
-  } else if (bersih.startsWith('0')) {
-    sisa = bersih.slice(1);
+  let rest;
+  if (cleaned.startsWith('+62')) {
+    rest = cleaned.slice(3);
+  } else if (cleaned.startsWith('62')) {
+    rest = cleaned.slice(2);
+  } else if (cleaned.startsWith('0')) {
+    rest = cleaned.slice(1);
   } else {
-    return { ok: false, alasan: 'Nomor HP harus diawali 0, 62, atau +62' };
+    return { ok: false, reason: 'Phone number must start with 0, 62, or +62' };
   }
 
-  if (!NOMOR_SELULER.test(sisa)) {
-    return { ok: false, alasan: 'Nomor HP tidak valid' };
+  if (!MOBILE_NUMBER.test(rest)) {
+    return { ok: false, reason: 'Phone number is not valid' };
   }
 
-  return { ok: true, value: `+62${sisa}` };
+  return { ok: true, value: `+62${rest}` };
 }

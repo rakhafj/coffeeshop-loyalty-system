@@ -1,21 +1,22 @@
 /**
- * Adaptor penyimpanan di atas SpreadsheetApp.
+ * Storage adapter on top of SpreadsheetApp.
  *
- * Inilah satu-satunya berkas yang menyentuh API Google Sheets. Inti domain
- * hanya melihat kontrak: createSheet, readHeaders, appendRow, readRows,
+ * This is the only file that touches the Google Sheets API. The domain core
+ * only sees the contract: createSheet, readHeaders, appendRow, readRows,
  * deleteRows.
  */
 
 /**
- * Menentukan spreadsheet yang dipakai, dari dua konteks berbeda.
+ * Resolve which spreadsheet to use, from two different contexts.
  *
- * Saat skrip terikat pada spreadsheet dan dijalankan dari editor, menu, atau
- * dialog, `getActiveSpreadsheet()` mengembalikan spreadsheet induknya dan
- * SPREADSHEET_ID tidak diperlukan.
+ * When the script is bound to a spreadsheet and run from the editor, menu, or
+ * a dialog, `getActiveSpreadsheet()` returns its container and SPREADSHEET_ID
+ * is not needed.
  *
- * Saat dijalankan sebagai web app, `getActiveSpreadsheet()` mengembalikan null
- * karena tidak ada dokumen aktif — Apps Script secara eksplisit menyatakan
- * method ini tidak tersedia untuk web app. Karena itu jalur cadangannya wajib.
+ * When it runs as a web app, `getActiveSpreadsheet()` returns null because
+ * there is no active document — Apps Script states explicitly that these
+ * methods are unavailable to web apps. That is why the fallback is required
+ * (ADR-0011).
  */
 function resolveSpreadsheet() {
   var active = null;
@@ -29,8 +30,8 @@ function resolveSpreadsheet() {
   var id = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
   if (!id) {
     throw new Error(
-      'SPREADSHEET_ID belum diisi di Script Properties. Isi saat skrip tidak terikat ' +
-        'pada spreadsheet, misalnya ketika dipakai sebagai web app.'
+      'SPREADSHEET_ID is not set in Script Properties. Set it when the script is not ' +
+        'bound to a spreadsheet, for example when used as a web app.'
     );
   }
   return SpreadsheetApp.openById(id);
@@ -47,12 +48,12 @@ export function createSheetStore() {
 
   return {
     /**
-     * Membuat sheet hanya bila benar-benar belum ada.
+     * Create a sheet only when it genuinely does not exist yet.
      *
-     * Sengaja tidak pernah menimpa header sheet yang sudah ada. Header yang
-     * berbeda dilaporkan sebagai drift, bukan diperbaiki: pemilik kedai
-     * mengedit sheet ini langsung, dan menimpa baris pertama akan membuat
-     * data di bawahnya kehilangan kolomnya tanpa jejak.
+     * Deliberately never rewrites the header of an existing sheet. A header
+     * that differs is reported as drift rather than repaired: the shop owner
+     * edits these sheets directly, and overwriting row 1 would orphan the data
+     * below it without a trace (ADR-0012).
      */
     createSheet: function (name, header) {
       if (sheetFor(name)) return false;
@@ -78,7 +79,7 @@ export function createSheetStore() {
 
     appendRow: function (name, row) {
       var sheet = sheetFor(name);
-      if (!sheet) throw new Error('Sheet tidak dikenal: ' + name);
+      if (!sheet) throw new Error('Unknown sheet: ' + name);
       var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
       var values = header.map(function (column) {
         return row[column] === undefined ? '' : row[column];
@@ -104,19 +105,18 @@ export function createSheetStore() {
     },
 
     /**
-     * Menghapus baris data berdasarkan nomor baris sheet (1 = header).
+     * Delete data rows by sheet row number (1 = header).
      *
-     * Dihapus dari bawah ke atas agar nomor baris di atasnya tidak bergeser
-     * di tengah proses. Kalau menghapus dari atas, setiap penghapusan
-     * menggeser sisa baris dan nomor yang sudah dihitung jadi salah.
+     * Deletes from the bottom up so the row numbers above do not shift midway.
+     * Deleting from the top would move the remaining rows after every delete
+     * and invalidate the numbers already computed.
      *
-     * Sheet yang tidak ada dianggap kesalahan, bukan "tidak ada yang perlu
-     * dihapus": melaporkan nol membuat sheet yang hilang tampak seperti
-     * pembersihan yang berhasil.
+     * A missing sheet is an error, not "nothing to delete": reporting zero
+     * would make a missing sheet look like a successful cleanup.
      */
     deleteRows: function (name, rowNumbers) {
       var sheet = sheetFor(name);
-      if (!sheet) throw new Error('Sheet tidak dikenal: ' + name);
+      if (!sheet) throw new Error('Unknown sheet: ' + name);
       if (!rowNumbers.length) return 0;
 
       var sorted = rowNumbers.slice().sort(function (a, b) {

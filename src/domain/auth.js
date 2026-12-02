@@ -2,143 +2,170 @@ import { hashPin, validatePin, verifyPin } from './credentials.js';
 import { normalizePhone } from './phone.js';
 import { progressAt, totalStampOf } from './tatido.js';
 
-export const SESSION_MENIT = 30;
-export const GALAT = {
-  NOMOR_TIDAK_VALID: 'NOMOR_TIDAK_VALID',
-  PIN_TIDAK_VALID: 'PIN_TIDAK_VALID',
-  PIN_SALAH: 'PIN_SALAH',
-  AKUN_TERHAPUS: 'AKUN_TERHAPUS',
-  NAMA_WAJIB: 'NAMA_WAJIB',
-  SESI_TIDAK_VALID: 'SESI_TIDAK_VALID',
+export const SESSION_MINUTES = 30;
+
+export const ERRORS = {
+  INVALID_PHONE: 'INVALID_PHONE',
+  INVALID_PIN: 'INVALID_PIN',
+  WRONG_PIN: 'WRONG_PIN',
+  ACCOUNT_DELETED: 'ACCOUNT_DELETED',
+  NAME_REQUIRED: 'NAME_REQUIRED',
+  INVALID_SESSION: 'INVALID_SESSION',
 };
 
-function gagal(code, message) {
+/**
+ * Sheet column names stay Indonesian on purpose: they are the data already
+ * written in the spreadsheet, and renaming them would make every existing
+ * sheet look drifted forever (ADR-0012 refuses to repair drift automatically).
+ */
+const COLUMN = {
+  memberId: 'member_id',
+  phone: 'nomor_hp',
+  name: 'nama',
+  pinHash: 'pin_hash',
+  pinSalt: 'pin_salt',
+  status: 'status',
+};
+
+function failure(code, message) {
   return { ok: false, error: { code, message } };
 }
 
-function sekarang(clock) {
-  return clock.now();
-}
-
-function tambahMenit(isoNow, menit) {
-  return new Date(Date.parse(isoNow) + menit * 60 * 1000).toISOString();
+function addMinutes(isoNow, minutes) {
+  return new Date(Date.parse(isoNow) + minutes * 60 * 1000).toISOString();
 }
 
 export function createAuthService({ store, clock, newId, digest, hashToken }) {
-  function cariMemberByNomor(nomor) {
-    return store
-      .readRows('Members')
-      .find((row) => String(row.nomor_hp).trim() === nomor) || null;
+  function findMemberByPhone(phone) {
+    return (
+      store.readRows('Members').find((row) => String(row[COLUMN.phone]).trim() === phone) || null
+    );
   }
 
-  function profilMember(member) {
-    const pembelian = store
+  function memberProfile(member) {
+    const purchases = store
       .readRows('Purchases')
-      .filter((row) => String(row.member_id).trim() === String(member.member_id));
-    const total = totalStampOf(pembelian);
+      .filter((row) => String(row.member_id).trim() === String(member[COLUMN.memberId]));
+    const total = totalStampOf(purchases);
 
     return {
-      memberId: String(member.member_id),
-      nama: String(member.nama || ''),
-      nomorHp: String(member.nomor_hp),
+      memberId: String(member[COLUMN.memberId]),
+      name: String(member[COLUMN.name] || ''),
+      phone: String(member[COLUMN.phone]),
       totalStamp: total,
-      progres: progressAt(total),
-      status: String(member.status || 'aktif'),
+      progress: progressAt(total),
+      status: String(member[COLUMN.status] || 'aktif'),
     };
   }
 
-  function terbitkanSesi(memberId) {
+  function issueSession(memberId) {
     const token = newId();
-    const dibuat = sekarang(clock);
+    const createdAt = clock.now();
     store.appendRow('Sessions', {
       token_hash: hashToken(token),
       member_id: memberId,
-      kedaluwarsa_pada: tambahMenit(dibuat, SESSION_MENIT),
-      dibuat_pada: dibuat,
+      kedaluwarsa_pada: addMinutes(createdAt, SESSION_MINUTES),
+      dibuat_pada: createdAt,
     });
     return token;
   }
 
   return {
     /**
-     * Masuk atau mendaftar. Nomor yang sudah terdaftar tidak membuat Member
-     * baru; ia hanya memerlukan PIN yang benar.
+     * Sign in or register. An already-registered number never creates a new
+     * Member; it only needs the correct PIN.
      */
-    masuk({ nomorHp, pin, nama }) {
-      const nomor = normalizePhone(nomorHp);
-      if (!nomor.ok) return gagal(GALAT.NOMOR_TIDAK_VALID, nomor.alasan);
+    signIn({ phone, pin, name }) {
+      const normalized = normalizePhone(phone);
+      if (!normalized.ok) return failure(ERRORS.INVALID_PHONE, normalized.reason);
 
-      const pinValid = validatePin(pin);
-      if (!pinValid.ok) return gagal(GALAT.PIN_TIDAK_VALID, pinValid.alasan);
+      const pinCheck = validatePin(pin);
+      if (!pinCheck.ok) return failure(ERRORS.INVALID_PIN, pinCheck.reason);
 
-      const member = cariMemberByNomor(nomor.value);
+      const member = findMemberByPhone(normalized.value);
 
       if (!member) {
-        const namaBersih = String(nama || '').trim();
-        if (!namaBersih) {
-          return gagal(GALAT.NAMA_WAJIB, 'Nama wajib diisi untuk pendaftaran');
+        const cleanName = String(name || '').trim();
+        if (!cleanName) {
+          return failure(ERRORS.NAME_REQUIRED, 'Name is required to register');
         }
 
         const salt = newId();
         const memberId = newId();
         store.appendRow('Members', {
           member_id: memberId,
-          nomor_hp: nomor.value,
-          nama: namaBersih,
+          nomor_hp: normalized.value,
+          nama: cleanName,
           pin_hash: hashPin({ pin, salt, digest }),
           pin_salt: salt,
           gagal_pin: 0,
           terkunci_sampai: '',
           status: 'aktif',
-          dibuat_pada: sekarang(clock),
+          dibuat_pada: clock.now(),
           dihapus_pada: '',
         });
 
-        const baru = { member_id: memberId, nomor_hp: nomor.value, nama: namaBersih, status: 'aktif' };
-        return { ok: true, data: { token: terbitkanSesi(memberId), profil: profilMember(baru) } };
+        const created = {
+          member_id: memberId,
+          nomor_hp: normalized.value,
+          nama: cleanName,
+          status: 'aktif',
+        };
+        return {
+          ok: true,
+          data: { token: issueSession(memberId), profile: memberProfile(created) },
+        };
       }
 
-      if (String(member.status).trim() === 'terhapus') {
-        return gagal(GALAT.AKUN_TERHAPUS, 'Akun ini sudah dihapus');
+      if (String(member[COLUMN.status]).trim() === 'terhapus') {
+        return failure(ERRORS.ACCOUNT_DELETED, 'This account has been deleted');
       }
 
-      const cocok = verifyPin({
+      const matches = verifyPin({
         pin,
-        salt: String(member.pin_salt),
-        expectedHash: String(member.pin_hash),
+        salt: String(member[COLUMN.pinSalt]),
+        expectedHash: String(member[COLUMN.pinHash]),
         digest,
       });
-      if (!cocok) return gagal(GALAT.PIN_SALAH, 'PIN salah');
+      if (!matches) return failure(ERRORS.WRONG_PIN, 'Wrong PIN');
 
-      return { ok: true, data: { token: terbitkanSesi(String(member.member_id)), profil: profilMember(member) } };
+      return {
+        ok: true,
+        data: {
+          token: issueSession(String(member[COLUMN.memberId])),
+          profile: memberProfile(member),
+        },
+      };
     },
 
     /**
-     * Mengambil profil dari token. Token yang kedaluwarsa menghasilkan kode
-     * khusus supaya frontend bisa membedakannya dari kesalahan lain.
+     * Load the profile from a token. An expired session yields its own code so
+     * the frontend can tell it apart from other failures.
      */
-    profil({ token }) {
-      const sesi = store
+    profile({ token }) {
+      const session = store
         .readRows('Sessions')
         .find((row) => String(row.token_hash).trim() === hashToken(String(token || '')));
 
-      if (!sesi) return gagal(GALAT.SESI_TIDAK_VALID, 'Sesi tidak dikenal, silakan masuk lagi');
+      if (!session) return failure(ERRORS.INVALID_SESSION, 'Unknown session, please sign in again');
 
-      const kedaluwarsa = Date.parse(sesi.kedaluwarsa_pada);
-      if (Number.isNaN(kedaluwarsa) || kedaluwarsa <= Date.parse(sekarang(clock))) {
-        return gagal(GALAT.SESI_TIDAK_VALID, 'Sesi berakhir, silakan masuk lagi');
+      const expiresAt = Date.parse(session.kedaluwarsa_pada);
+      if (Number.isNaN(expiresAt) || expiresAt <= Date.parse(clock.now())) {
+        return failure(ERRORS.INVALID_SESSION, 'Session expired, please sign in again');
       }
 
       const member = store
         .readRows('Members')
-        .find((row) => String(row.member_id).trim() === String(sesi.member_id).trim());
+        .find((row) => String(row[COLUMN.memberId]).trim() === String(session.member_id).trim());
 
-      if (!member) return gagal(GALAT.SESI_TIDAK_VALID, 'Sesi tidak dikenal, silakan masuk lagi');
-      if (String(member.status).trim() === 'terhapus') {
-        return gagal(GALAT.AKUN_TERHAPUS, 'Akun ini sudah dihapus');
+      if (!member) {
+        return failure(ERRORS.INVALID_SESSION, 'Unknown session, please sign in again');
+      }
+      if (String(member[COLUMN.status]).trim() === 'terhapus') {
+        return failure(ERRORS.ACCOUNT_DELETED, 'This account has been deleted');
       }
 
-      return { ok: true, data: { profil: profilMember(member) } };
+      return { ok: true, data: { profile: memberProfile(member) } };
     },
   };
 }

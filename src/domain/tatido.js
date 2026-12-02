@@ -3,10 +3,10 @@ export const CYCLE_LENGTH = TATIDO.length;
 
 export function lettersAt(startIndex, count) {
   if (!Number.isInteger(startIndex) || startIndex < 0) {
-    throw new Error('startIndex harus bilangan bulat tidak negatif');
+    throw new Error('startIndex must be a non-negative integer');
   }
   if (!Number.isInteger(count) || count < 0) {
-    throw new Error('count harus bilangan bulat tidak negatif');
+    throw new Error('count must be a non-negative integer');
   }
 
   const letters = [];
@@ -19,21 +19,21 @@ export function lettersAt(startIndex, count) {
 
 export function progressAt(totalStamp) {
   if (!Number.isInteger(totalStamp) || totalStamp < 0) {
-    throw new Error('totalStamp harus bilangan bulat tidak negatif');
+    throw new Error('totalStamp must be a non-negative integer');
   }
   return totalStamp % CYCLE_LENGTH;
 }
 
 export function rewardsEarnedAt(totalStamp) {
   if (!Number.isInteger(totalStamp) || totalStamp < 0) {
-    throw new Error('totalStamp harus bilangan bulat tidak negatif');
+    throw new Error('totalStamp must be a non-negative integer');
   }
   return Math.floor(totalStamp / CYCLE_LENGTH);
 }
 
-export function saldoRewardAt(totalStamp, vouchersNotCancelled) {
+export function rewardBalanceAt(totalStamp, vouchersNotCancelled) {
   if (!Number.isInteger(vouchersNotCancelled) || vouchersNotCancelled < 0) {
-    throw new Error('vouchersNotCancelled harus bilangan bulat tidak negatif');
+    throw new Error('vouchersNotCancelled must be a non-negative integer');
   }
   return rewardsEarnedAt(totalStamp) - vouchersNotCancelled;
 }
@@ -43,16 +43,17 @@ export function totalStampOf(purchases) {
 }
 
 /**
- * Menempelkan huruf TATIDO ke setiap Pembelian, berurutan menurut waktu.
- * Menerima baris apa adanya dari sheet, sehingga pemanggil tidak perlu
- * menerjemahkan nama kolom.
+ * Attach TATIDO letters to each Pembelian, in order.
+ *
+ * Takes sheet rows as they are, so callers do not have to translate column
+ * names. Letters are never stored: they are derived at read time (ADR-0009).
  */
 export function stampedPurchases(purchases) {
   let cursor = 0;
   return purchases.map((purchase) => {
-    const jumlah = Number(purchase.jumlah_stamp);
-    const letters = lettersAt(cursor, jumlah);
-    cursor += jumlah;
+    const amount = Number(purchase.jumlah_stamp);
+    const letters = lettersAt(cursor, amount);
+    cursor += amount;
     return { ...purchase, letters };
   });
 }

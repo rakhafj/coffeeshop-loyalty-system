@@ -1,8 +1,8 @@
 /**
- * Lapisan API: parsing request, dispatch aksi, dan pembentukan respons.
+ * API layer: request parsing, action dispatch, response shaping.
  *
- * Respons selalu HTTP 200 dengan field `ok`, karena Apps Script tidak
- * menanggapi preflight dan pemanggil tidak bisa mengandalkan status code.
+ * Responses are always HTTP 200 with an `ok` field, because Apps Script does
+ * not answer preflight requests and callers cannot rely on status codes.
  */
 function jsonResponse(payload) {
   return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
@@ -21,37 +21,37 @@ function fail(code, message, retryable) {
 }
 
 /**
- * Menerjemahkan kegagalan menjadi kode yang bisa diperiksa program.
+ * Translate a failure into a code a program can check.
  *
- * `LOCK_TIMEOUT` berarti ada penulisan lain yang sedang berjalan. Itu keadaan
- * normal di hari sibuk, bukan kerusakan, jadi pemanggil harus tahu bahwa
- * mencoba lagi adalah respons yang benar.
+ * `LOCK_TIMEOUT` means another write is in progress. That is a normal state on
+ * a busy day, not a fault, so the caller must know that retrying is the right
+ * response.
  */
 function classify(error) {
   var message = String(error && error.message ? error.message : error);
   if (message === 'LOCK_TIMEOUT') {
-    return { code: 'LOCK_TIMEOUT', message: 'Sedang ada penulisan lain, coba lagi', retryable: true };
+    return { code: 'LOCK_TIMEOUT', message: 'Another write is in progress, retry', retryable: true };
   }
   return { code: 'INTERNAL_ERROR', message: message, retryable: false };
 }
 
 /**
- * Mengumpulkan parameter dari semua tempat Apps Script bisa menaruhnya.
+ * Collect parameters from every place Apps Script may put them.
  *
- * `e.parameter` hanya terisi bila body dikirim sebagai form-urlencoded. Bila
- * pemanggil mengirim JSON mentah, isinya kosong dan datanya ada di
- * `e.postData.contents`. Membaca keduanya membuat API tidak bergantung pada
- * satu bentuk body saja, dan frontend tetap memakai form-urlencoded agar
- * tidak memicu preflight.
+ * `e.parameter` is only populated when the body is form-urlencoded. If the
+ * caller sends raw JSON, it stays empty and the data is in
+ * `e.postData.contents`. Reading both keeps the API independent of one body
+ * shape, while the frontend keeps using form-urlencoded so it does not trigger
+ * a preflight.
  *
- * Yang sengaja belum didukung: `e.parameters`, yang menyimpan semua nilai
- * bila satu nama diulang (`?tag=a&tag=b`). `e.parameter` hanya mengambil
- * nilai pertama. Aksi yang ada sekarang semuanya menerima nilai tunggal, jadi
- * belum ada yang membutuhkannya; kalau nanti ada yang butuh (misalnya filter
- * banyak status), ambil dari `e.parameters` di sini, bukan di pemanggil.
+ * Deliberately unsupported: `e.parameters`, which keeps every value when a
+ * name is repeated (`?tag=a&tag=b`). `e.parameter` only keeps the first. Every
+ * action today takes single values, so nothing needs it yet; when something
+ * does (a multi-status filter, say), read `e.parameters` here rather than in
+ * the caller.
  *
- * Catatan: `c` dan `sid` dicadangkan Apps Script. Memakainya sebagai nama
- * parameter dapat menghasilkan HTTP 405.
+ * Note: `c` and `sid` are reserved by Apps Script. Using them as parameter
+ * names can produce an HTTP 405.
  */
 export function parseParams(e) {
   var params = {};
@@ -70,7 +70,7 @@ export function parseParams(e) {
         });
       }
     } catch (error) {
-      // Bukan JSON; biarkan parameter dari query string yang dipakai.
+      // Not JSON; fall back to the query-string parameters.
     }
   }
 
@@ -78,11 +78,11 @@ export function parseParams(e) {
 }
 
 /**
- * Membungkus seluruh penanganan request, termasuk penyusunan dependensi.
+ * Wrap the whole request, including building dependencies.
  *
- * Penyusunan dependensi ikut di dalam try karena di situlah kunci diambil.
- * Kalau hanya dispatch aksi yang dibungkus, kegagalan mendapatkan kunci akan
- * lolos sebagai exception tak tertangani, bukan sebagai respons JSON.
+ * Building dependencies is inside the try because that is where the lock is
+ * taken. If only action dispatch were wrapped, failing to acquire the lock
+ * would escape as an unhandled exception instead of a JSON response.
  */
 export function runAction(params, buildDeps, defaultAction) {
   try {
@@ -96,7 +96,7 @@ export function runAction(params, buildDeps, defaultAction) {
 export function handleRequest(params, deps, defaultAction) {
   var action = params.action || defaultAction;
   if (!action) {
-    return fail('MISSING_ACTION', 'Parameter action wajib diisi');
+    return fail('MISSING_ACTION', 'The action parameter is required');
   }
 
   try {
@@ -104,21 +104,21 @@ export function handleRequest(params, deps, defaultAction) {
       return ok(deps.skeletonService.getSkeleton());
     }
 
-    if (action === 'masuk') {
-      var masuk = deps.authService.masuk({
-        nomorHp: params.nomor_hp,
+    if (action === 'signIn') {
+      var result = deps.authService.signIn({
+        phone: params.phone,
         pin: params.pin,
-        nama: params.nama,
+        name: params.name,
       });
-      return masuk.ok ? ok(masuk.data) : fail(masuk.error.code, masuk.error.message);
+      return result.ok ? ok(result.data) : fail(result.error.code, result.error.message);
     }
 
-    if (action === 'profil') {
-      var profil = deps.authService.profil({ token: params.token });
-      return profil.ok ? ok(profil.data) : fail(profil.error.code, profil.error.message);
+    if (action === 'profile') {
+      var profile = deps.authService.profile({ token: params.token });
+      return profile.ok ? ok(profile.data) : fail(profile.error.code, profile.error.message);
     }
 
-    return fail('UNKNOWN_ACTION', 'Aksi tidak dikenal: ' + action);
+    return fail('UNKNOWN_ACTION', 'Unknown action: ' + action);
   } catch (error) {
     var classified = classify(error);
     return fail(classified.code, classified.message, classified.retryable);

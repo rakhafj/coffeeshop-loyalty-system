@@ -60,7 +60,7 @@ Because the script is bound to the spreadsheet, it adds a **Tatido** menu next t
 
 A sheet whose header does not match the schema is **reported, never repaired** (ADR-0012). Overwriting row 1 would orphan the columns below it, and the owner edits these sheets directly. To start over, rename the offending sheet and run Check sheets again.
 
-Expired sessions are also removed hourly if you install the trigger once: run `pasangTriggerPembersihan` from the Apps Script editor.
+Expired sessions are also removed hourly if you install the trigger once: run `installCleanupTrigger` from the Apps Script editor.
 
 ## Who can see the data
 

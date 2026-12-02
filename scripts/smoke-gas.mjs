@@ -74,7 +74,7 @@ sessions.rows.push(['dead1', 'm1', '2020-01-01T00:00:00.000Z', 'x']);
 sessions.rows.push(['live1', 'm1', '2099-01-01T00:00:00.000Z', 'x']);
 sessions.rows.push(['dead2', 'm1', '2020-01-01T00:00:00.000Z', 'x']);
 
-const removedCount = context.bersihkanSesiKedaluwarsa();
+const removedCount = context.cleanExpiredSessions();
 check('cleanup removed both expired rows', removedCount === 2);
 check('cleanup kept the live session', sessions.rows.length === 1);
 check('cleanup kept the right row', sessions.rows[0][0] === 'live1');
@@ -96,10 +96,10 @@ context.onOpen();
 check('menu registered', uiCalls.includes('addToUi'));
 check('menu has the check item', uiCalls.some((c) => c.startsWith('item:Periksa sheet:')));
 
-context.menuRingkasan();
+context.summaryMenu();
 check('summary alert shown', uiCalls.some((c) => c.includes('alert:Tatido — Ringkasan')));
 
-context.menuPeriksaSheet();
+context.checkSheetsMenu();
 check('sheet check alert shown', uiCalls.some((c) => c.includes('alert:Tatido — Periksa sheet')));
 check(
   'sheet check explains it will not auto-repair',
@@ -107,28 +107,28 @@ check(
 );
 
 // --- trigger install --------------------------------------------------------
-check('trigger installed once', context.pasangTriggerPembersihan() === 1);
-check('trigger is not duplicated', context.pasangTriggerPembersihan() === 0);
+check('trigger installed once', context.installCleanupTrigger() === 1);
+check('trigger is not duplicated', context.installCleanupTrigger() === 0);
 
 // --- member masuk (ticket 02) ------------------------------------------------
 {
   // Lingkungan bersih: sheet kosong, satu member.
   const authEnv = await loadGasBundle({ properties: { SPREADSHEET_ID: 'x' } });
 
-  const tanpaNama = callGas(authEnv.context, 'doPost', {
-    parameter: { action: 'masuk', nomor_hp: '081234567890', pin: '1234' },
+  const withoutName = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'signIn', phone: '081234567890', pin: '1234' },
   });
   check(
     'registering without a name is refused',
-    tanpaNama.ok === false && tanpaNama.error.code === 'NAMA_WAJIB'
+    withoutName.ok === false && withoutName.error.code === 'NAME_REQUIRED'
   );
 
-  const daftar = callGas(authEnv.context, 'doPost', {
-    parameter: { action: 'masuk', nomor_hp: '0812-3456-7890', pin: '1234', nama: 'Budi' },
+  const register = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'signIn', phone: '0812-3456-7890', pin: '1234', name: 'Budi' },
   });
-  check('registering with a name succeeds', daftar.ok === true && daftar.data.token);
-  check('new member starts at zero progress', daftar.data.profil.progres === 0);
-  check('phone is normalised to +62', daftar.data.profil.nomorHp === '+6281234567890');
+  check('registering with a name succeeds', register.ok === true && register.data.token);
+  check('new member starts at zero progress', register.data.profile.progress === 0);
+  check('phone is normalised to +62', register.data.profile.phone === '+6281234567890');
 
   const memberRow = authEnv.spreadsheet.getSheetByName('Members').rows[0];
   // Memeriksa substring "1234" tidak sah: hash heksadesimal acak bisa
@@ -137,30 +137,30 @@ check('trigger is not duplicated', context.pasangTriggerPembersihan() === 0);
   check('PIN is stored as a hash with a salt', Boolean(memberRow[3]) && Boolean(memberRow[4]));
   check('no column equals the raw PIN', !memberRow.includes('1234'));
 
-  const profil = callGas(authEnv.context, 'doPost', {
-    parameter: { action: 'profil', token: daftar.data.token },
+  const profile = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'profile', token: register.data.token },
   });
-  check('profile loads with a live token', profil.ok === true && profil.data.profil.nama === 'Budi');
+  check('profile loads with a live token', profile.ok === true && profile.data.profile.name === 'Budi');
 
-  const pinSalah = callGas(authEnv.context, 'doPost', {
-    parameter: { action: 'masuk', nomor_hp: '081234567890', pin: '9999' },
+  const wrongPin = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'signIn', phone: '081234567890', pin: '9999' },
   });
-  check('wrong PIN is rejected', pinSalah.ok === false && pinSalah.error.code === 'PIN_SALAH');
+  check('wrong PIN is rejected', wrongPin.ok === false && wrongPin.error.code === 'WRONG_PIN');
 
-  const masukLagi = callGas(authEnv.context, 'doPost', {
-    parameter: { action: 'masuk', nomor_hp: '+62 812 3456 7890', pin: '1234' },
+  const signedInAgain = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'signIn', phone: '+62 812 3456 7890', pin: '1234' },
   });
   check(
     'same number in another form returns the same Member',
-    masukLagi.ok === true && masukLagi.data.profil.memberId === daftar.data.profil.memberId
+    signedInAgain.ok === true && signedInAgain.data.profile.memberId === register.data.profile.memberId
   );
 
-  const tokenPalsu = callGas(authEnv.context, 'doPost', {
-    parameter: { action: 'profil', token: 'tidak-ada' },
+  const fakeToken = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'profile', token: 'tidak-ada' },
   });
   check(
     'unknown token is refused with a session error',
-    tokenPalsu.ok === false && tokenPalsu.error.code === 'SESI_TIDAK_VALID'
+    fakeToken.ok === false && fakeToken.error.code === 'INVALID_SESSION'
   );
 }
 
@@ -212,12 +212,12 @@ for (const name of [
   'doGet',
   'doPost',
   'onOpen',
-  'menuPeriksaSheet',
-  'menuBersihkanSesi',
-  'menuRingkasan',
-  'menuBukaAplikasi',
-  'bersihkanSesiKedaluwarsa',
-  'pasangTriggerPembersihan',
+  'checkSheetsMenu',
+  'cleanSessionsMenu',
+  'summaryMenu',
+  'openAppMenu',
+  'cleanExpiredSessions',
+  'installCleanupTrigger',
   'parseParams',
   'expiredSessionRows',
   'summarize',

@@ -88,7 +88,7 @@ describe('summarize', () => {
     });
 
     expect(summary.vouchersIssued).toBe(3);
-    expect(summary.vouchersDisahkan).toBe(2);
+    expect(summary.vouchersRedeemed).toBe(2);
   });
 
   it('tolerates an empty spreadsheet', () => {
@@ -98,7 +98,7 @@ describe('summarize', () => {
       activeMembers: 0,
       totalStamp: 0,
       vouchersIssued: 0,
-      vouchersDisahkan: 0,
+      vouchersRedeemed: 0,
     });
   });
 });

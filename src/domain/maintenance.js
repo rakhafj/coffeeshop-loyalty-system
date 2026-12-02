@@ -1,17 +1,17 @@
 import { totalStampOf } from './tatido.js';
 
 /**
- * Menentukan baris sesi mana yang sudah kedaluwarsa.
+ * Decide which session rows have expired.
  *
- * Murni: menerima baris dan waktu sekarang, mengembalikan nomor baris sheet
- * yang harus dihapus. Nomor baris 1 adalah header, jadi data pertama ada di
- * baris 2. Baris dengan waktu kedaluwarsa yang tidak bisa dibaca ikut
- * dihapus: sesi tanpa masa berlaku yang sah tidak bisa dipercaya.
+ * Pure: takes the rows and the current time, returns the sheet row numbers to
+ * delete. Row 1 is the header, so the first data row is 2. Rows whose expiry
+ * cannot be parsed are included: a session with no valid lifetime cannot be
+ * trusted.
  */
 export function expiredSessionRows(sessionRows, nowIso) {
   const now = Date.parse(nowIso);
   if (Number.isNaN(now)) {
-    throw new Error('nowIso bukan waktu yang valid');
+    throw new Error('nowIso is not a valid time');
   }
 
   const rowsToDelete = [];
@@ -26,10 +26,10 @@ export function expiredSessionRows(sessionRows, nowIso) {
 }
 
 /**
- * Meringkas keadaan program untuk ditampilkan kepada pemilik kedai.
+ * Summarise the programme for the shop owner.
  *
- * Total stamp memakai totalStampOf supaya agregasinya tetap satu sumber
- * dengan sisi member (ADR-0006).
+ * Total stamp goes through totalStampOf so the aggregation stays one source
+ * with the member side (ADR-0006).
  */
 export function summarize({ memberRows, purchaseRows, voucherRows }) {
   const activeMembers = memberRows.filter(
@@ -37,7 +37,7 @@ export function summarize({ memberRows, purchaseRows, voucherRows }) {
   ).length;
 
   const vouchersIssued = voucherRows.length;
-  const vouchersDisahkan = voucherRows.filter(
+  const vouchersRedeemed = voucherRows.filter(
     (row) => String(row.status).trim() === 'disahkan'
   ).length;
 
@@ -45,6 +45,6 @@ export function summarize({ memberRows, purchaseRows, voucherRows }) {
     activeMembers,
     totalStamp: totalStampOf(purchaseRows),
     vouchersIssued,
-    vouchersDisahkan,
+    vouchersRedeemed,
   };
 }

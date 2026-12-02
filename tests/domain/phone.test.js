@@ -43,6 +43,6 @@ describe('normalizePhone', () => {
   });
 
   it('explains why a number was rejected', () => {
-    expect(normalizePhone('123').alasan).toBeTruthy();
+    expect(normalizePhone('123').reason).toBeTruthy();
   });
 });

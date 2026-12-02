@@ -4,7 +4,7 @@ import {
   lettersAt,
   progressAt,
   rewardsEarnedAt,
-  saldoRewardAt,
+  rewardBalanceAt,
   stampedPurchases,
   totalStampOf,
 } from '../../src/domain/tatido.js';
@@ -56,14 +56,14 @@ describe('rewardsEarnedAt', () => {
   });
 });
 
-describe('saldoRewardAt', () => {
+describe('rewardBalanceAt', () => {
   it('subtracts vouchers that were issued and not cancelled', () => {
-    expect(saldoRewardAt(12, 0)).toBe(2);
-    expect(saldoRewardAt(12, 2)).toBe(0);
+    expect(rewardBalanceAt(12, 0)).toBe(2);
+    expect(rewardBalanceAt(12, 2)).toBe(0);
   });
 
   it('can go negative when more vouchers exist than completed cycles', () => {
-    expect(saldoRewardAt(6, 2)).toBe(-1);
+    expect(rewardBalanceAt(6, 2)).toBe(-1);
   });
 });
 

@@ -1,35 +1,34 @@
 /**
- * Aturan PIN dan cara menyimpannya.
+ * PIN rules and how a PIN is stored.
  *
- * PIN mentah tidak pernah disimpan atau dicatat. Yang disimpan hanya hash
- * bersalgar. Perulangan hash memperlambat percobaan menebak, tetapi penjagaan
- * sesungguhnya adalah penguncian setelah beberapa kegagalan (ticket 03):
- * PIN 4 digit hanya punya 10.000 kemungkinan, jadi lambatnya hashing saja
- * tidak akan menahan penebak yang sabar.
+ * The raw PIN is never stored or logged. Only a salted hash is kept. Repeating
+ * the hash slows down guessing, but the real protection is locking after a few
+ * failures (ticket 03): a 4-digit PIN has only 10,000 possibilities, so slow
+ * hashing alone will not stop a patient attacker.
  */
 
 const PIN_PATTERN = /^\d{4,6}$/;
-const RONDE = 250;
+const ROUNDS = 250;
 
 export function validatePin(pin) {
   if (typeof pin !== 'string' || !PIN_PATTERN.test(pin)) {
-    return { ok: false, alasan: 'PIN harus 4 sampai 6 digit angka' };
+    return { ok: false, reason: 'PIN must be 4 to 6 digits' };
   }
   return { ok: true, value: pin };
 }
 
 /**
- * Menghasilkan hash PIN. `digest` adalah port ke fungsi hash platform,
- * sehingga inti domain tetap murni dan bisa diuji di Node.
+ * Produces the PIN hash. `digest` is a port to the platform hash function, so
+ * the domain core stays pure and testable in Node.
  */
-export function hashPin({ pin, salt, digest, rounds = RONDE }) {
-  let hasil = `${salt}:${pin}`;
+export function hashPin({ pin, salt, digest, rounds = ROUNDS }) {
+  let result = `${salt}:${pin}`;
   for (let i = 0; i < rounds; i += 1) {
-    hasil = digest(`${hasil}:${i}`);
+    result = digest(`${result}:${i}`);
   }
-  return hasil;
+  return result;
 }
 
-export function verifyPin({ pin, salt, expectedHash, digest, rounds = RONDE }) {
+export function verifyPin({ pin, salt, expectedHash, digest, rounds = ROUNDS }) {
   return hashPin({ pin, salt, digest, rounds }) === expectedHash;
 }

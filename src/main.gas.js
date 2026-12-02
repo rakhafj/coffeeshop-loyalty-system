@@ -10,14 +10,14 @@ import { handleRequest, parseParams, runAction } from './api/handler.gas.js';
 var SCHEMA_READY_KEY = 'SCHEMA_READY';
 
 /**
- * Titik masuk web app Apps Script.
+ * Apps Script web app entry points.
  *
- * doGet dipakai agar walking skeleton bisa diperiksa langsung dari browser
- * dengan membuka URL deployment. doPost menerima aksi sebenarnya.
+ * doGet exists so the deployment can be inspected straight from a browser.
+ * doPost receives the real actions.
  *
- * Catatan: manifest memakai executeAs USER_DEPLOYING, sehingga
- * Session.getActiveUser() akan mengembalikan pemilik skrip, bukan pengunjung.
- * Jangan pernah memakainya untuk mengidentifikasi Member; lihat ADR-0001.
+ * Note: the manifest uses executeAs USER_DEPLOYING, so
+ * Session.getActiveUser() returns the script owner, not the visitor. Never use
+ * it to identify a Member; see ADR-0001.
  */
 export function doGet(e) {
   return runAction(parseParams(e), buildDependencies, 'skeleton');
@@ -28,11 +28,11 @@ export function doPost(e) {
 }
 
 /**
- * Memasang sheet yang belum ada, lalu mengembalikan dependensi siap pakai.
+ * Provision any missing sheets, then return ready-to-use dependencies.
  *
- * Pemeriksaan skema di-skip setelah sekali berhasil. Tanpa skip ini setiap
- * request membaca baris pertama dari kelima sheet sebelum melakukan apa pun,
- * dan kuota Apps Script dihitung per hari.
+ * The schema check is skipped once it has succeeded. Without that, every
+ * request would read row 1 of all five sheets before doing anything, and Apps
+ * Script quotas are counted per day.
  */
 export function buildDependencies() {
   var store = createSheetStore();
@@ -62,11 +62,11 @@ export function buildDependencies() {
 }
 
 /**
- * Hanya membuat sheet yang benar-benar belum ada.
+ * Create only sheets that genuinely do not exist.
  *
- * Sheet yang ada tetapi headernya berbeda tidak disentuh. Menimpanya akan
- * membuat data di bawahnya kehilangan kolom, dan pemilik kedai mengedit
- * sheet ini langsung.
+ * A sheet that exists with a different header is left untouched. Overwriting
+ * it would orphan the data below, and the shop owner edits these sheets
+ * directly (ADR-0012).
  */
 export function provisionMissingSheets(store) {
   var properties = PropertiesService.getScriptProperties();
@@ -91,23 +91,25 @@ export function provisionMissingSheets(store) {
 }
 
 // ---------------------------------------------------------------------------
-// Menu spreadsheet. Ini satu-satunya kemampuan yang benar-benar hanya bisa
-// dilakukan skrip terikat pada spreadsheet. onOpen adalah simple trigger dan
-// tidak boleh meminta otorisasi.
+// Spreadsheet menu. This is the one capability that genuinely requires a bound
+// script. onOpen is a simple trigger and must not require authorization.
+//
+// Menu labels stay in Indonesian because the shop owner reads them; only the
+// function names and code are English.
 // ---------------------------------------------------------------------------
 
 export function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Tatido')
-    .addItem('Periksa sheet', 'menuPeriksaSheet')
-    .addItem('Bersihkan sesi kedaluwarsa', 'menuBersihkanSesi')
-    .addItem('Ringkasan', 'menuRingkasan')
+    .addItem('Periksa sheet', 'checkSheetsMenu')
+    .addItem('Bersihkan sesi kedaluwarsa', 'cleanSessionsMenu')
+    .addItem('Ringkasan', 'summaryMenu')
     .addSeparator()
-    .addItem('Buka aplikasi', 'menuBukaAplikasi')
+    .addItem('Buka aplikasi', 'openAppMenu')
     .addToUi();
 }
 
-export function menuPeriksaSheet() {
+export function checkSheetsMenu() {
   var store = createSheetStore();
   var platform = createPlatform();
   var lines = [];
@@ -144,10 +146,14 @@ export function menuPeriksaSheet() {
     }
   });
 
-  SpreadsheetApp.getUi().alert('Tatido — Periksa sheet', lines.join('\n'), SpreadsheetApp.getUi().ButtonSet.OK);
+  SpreadsheetApp.getUi().alert(
+    'Tatido — Periksa sheet',
+    lines.join('\n'),
+    SpreadsheetApp.getUi().ButtonSet.OK
+  );
 }
 
-export function bersihkanSesiKedaluwarsa() {
+export function cleanExpiredSessions() {
   var store = createSheetStore();
   var platform = createPlatform();
   var removed = 0;
@@ -161,18 +167,16 @@ export function bersihkanSesiKedaluwarsa() {
   return removed;
 }
 
-export function menuBersihkanSesi() {
-  var removed = bersihkanSesiKedaluwarsa();
+export function cleanSessionsMenu() {
+  var removed = cleanExpiredSessions();
   SpreadsheetApp.getUi().alert(
     'Tatido — Sesi',
-    removed
-      ? removed + ' baris sesi kedaluwarsa dihapus.'
-      : 'Tidak ada sesi kedaluwarsa.',
+    removed ? removed + ' baris sesi kedaluwarsa dihapus.' : 'Tidak ada sesi kedaluwarsa.',
     SpreadsheetApp.getUi().ButtonSet.OK
   );
 }
 
-export function menuRingkasan() {
+export function summaryMenu() {
   var store = createSheetStore();
   var summary = summarize({
     memberRows: store.readRows('Members'),
@@ -186,39 +190,37 @@ export function menuRingkasan() {
       'Member aktif     : ' + summary.activeMembers,
       'Total stamp      : ' + summary.totalStamp,
       'Voucher terbit   : ' + summary.vouchersIssued,
-      'Voucher disahkan : ' + summary.vouchersDisahkan,
+      'Voucher disahkan : ' + summary.vouchersRedeemed,
     ].join('\n'),
     SpreadsheetApp.getUi().ButtonSet.OK
   );
 }
 
-export function menuBukaAplikasi() {
+export function openAppMenu() {
   var url = PropertiesService.getScriptProperties().getProperty('APP_URL');
   var ui = SpreadsheetApp.getUi();
   if (!url) {
-    ui.alert(
-      'Tatido',
-      'Isi Script Property APP_URL dengan URL deployment aplikasi.',
-      ui.ButtonSet.OK
-    );
+    ui.alert('Tatido', 'Isi Script Property APP_URL dengan URL deployment aplikasi.', ui.ButtonSet.OK);
     return;
   }
   var html = HtmlService.createHtmlOutput(
     '<p><a href="' + url + '" target="_blank">Buka aplikasi Tatido</a></p>'
-  ).setWidth(320).setHeight(80);
+  )
+    .setWidth(320)
+    .setHeight(80);
   ui.showModalDialog(html, 'Buka aplikasi');
 }
 
 /**
- * Memasang trigger pembersihan sesi tiap jam. Idempoten: tidak menambah
- * trigger kedua bila sudah ada.
+ * Install the hourly session cleanup trigger. Idempotent: it will not add a
+ * second trigger when one already exists.
  */
-export function pasangTriggerPembersihan() {
+export function installCleanupTrigger() {
   var existing = ScriptApp.getProjectTriggers().filter(function (trigger) {
-    return trigger.getHandlerFunction() === 'bersihkanSesiKedaluwarsa';
+    return trigger.getHandlerFunction() === 'cleanExpiredSessions';
   });
   if (existing.length) return 0;
 
-  ScriptApp.newTrigger('bersihkanSesiKedaluwarsa').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('cleanExpiredSessions').timeBased().everyHours(1).create();
   return 1;
 }

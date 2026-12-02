@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createAuthService, GALAT } from '../../src/domain/auth.js';
+import { createAuthService, ERRORS } from '../../src/domain/auth.js';
 import { SHEETS, SHEET_NAMES } from '../../src/domain/schema.js';
 import { createMemoryStore } from '../fakes/memory-store.js';
 
@@ -16,61 +16,61 @@ function build() {
   const store = createMemoryStore();
   for (const name of SHEET_NAMES) store.createSheet(name, SHEETS[name]);
 
-  const waktu = { iso: '2026-01-01T10:00:00.000Z' };
+  const clocks = { iso: '2026-01-01T10:00:00.000Z' };
   let seq = 0;
 
   const auth = createAuthService({
     store,
-    clock: { now: () => waktu.iso },
+    clock: { now: () => clocks.iso },
     newId: () => {
       seq += 1;
       return `id-${seq}`;
     },
     digest: fakeDigest,
-    hashToken: (token) => fakeDigest(`sesi:${token}`),
+    hashToken: (token) => fakeDigest(`session:${token}`),
   });
 
-  return { store, auth, waktu };
+  return { store, auth, clocks };
 }
 
-const NOMOR = '081234567890';
+const PHONE = '081234567890';
 
-describe('masuk — pendaftaran', () => {
+describe('signIn — registration', () => {
   it('creates a Member for an unknown number and returns a token', () => {
     const { store, auth } = build();
 
-    const hasil = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
+    const result = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
 
-    expect(hasil.ok).toBe(true);
-    expect(hasil.data.token).toBeTruthy();
-    expect(hasil.data.profil.nama).toBe('Budi');
-    expect(hasil.data.profil.nomorHp).toBe('+6281234567890');
+    expect(result.ok).toBe(true);
+    expect(result.data.token).toBeTruthy();
+    expect(result.data.profile.name).toBe('Budi');
+    expect(result.data.profile.phone).toBe('+6281234567890');
     expect(store.readRows('Members')).toHaveLength(1);
   });
 
   it('starts a new Member at zero progress', () => {
     const { auth } = build();
 
-    const hasil = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
+    const result = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
 
-    expect(hasil.data.profil.totalStamp).toBe(0);
-    expect(hasil.data.profil.progres).toBe(0);
+    expect(result.data.profile.totalStamp).toBe(0);
+    expect(result.data.profile.progress).toBe(0);
   });
 
   it('requires a name when registering', () => {
     const { store, auth } = build();
 
-    const hasil = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: '  ' });
+    const result = auth.signIn({ phone: PHONE, pin: '1234', name: '  ' });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.NAMA_WAJIB);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.NAME_REQUIRED);
     expect(store.readRows('Members')).toHaveLength(0);
   });
 
   it('never stores the raw PIN', () => {
     const { store, auth } = build();
 
-    auth.masuk({ nomorHp: NOMOR, pin: '9876', nama: 'Budi' });
+    auth.signIn({ phone: PHONE, pin: '9876', name: 'Budi' });
 
     const member = store.readRows('Members')[0];
     expect(member.pin_hash).not.toContain('9876');
@@ -80,8 +80,8 @@ describe('masuk — pendaftaran', () => {
   it('does not create a second Member for the same number in another form', () => {
     const { store, auth } = build();
 
-    auth.masuk({ nomorHp: '081234567890', pin: '1234', nama: 'Budi' });
-    auth.masuk({ nomorHp: '+62 812-3456-7890', pin: '1234', nama: 'Budi' });
+    auth.signIn({ phone: '081234567890', pin: '1234', name: 'Budi' });
+    auth.signIn({ phone: '+62 812-3456-7890', pin: '1234', name: 'Budi' });
 
     expect(store.readRows('Members')).toHaveLength(1);
   });
@@ -89,143 +89,143 @@ describe('masuk — pendaftaran', () => {
   it('rejects an invalid number without writing anything', () => {
     const { store, auth } = build();
 
-    const hasil = auth.masuk({ nomorHp: '123', pin: '1234', nama: 'Budi' });
+    const result = auth.signIn({ phone: '123', pin: '1234', name: 'Budi' });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.NOMOR_TIDAK_VALID);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.INVALID_PHONE);
     expect(store.readRows('Members')).toHaveLength(0);
   });
 
   it('rejects an invalid PIN without writing anything', () => {
     const { store, auth } = build();
 
-    const hasil = auth.masuk({ nomorHp: NOMOR, pin: '12', nama: 'Budi' });
+    const result = auth.signIn({ phone: PHONE, pin: '12', name: 'Budi' });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.PIN_TIDAK_VALID);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.INVALID_PIN);
     expect(store.readRows('Members')).toHaveLength(0);
   });
 });
 
-describe('masuk — member yang sudah ada', () => {
+describe('signIn — existing member', () => {
   it('signs in with the correct PIN and the same Member', () => {
     const { store, auth } = build();
 
-    const pertama = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
-    const kedua = auth.masuk({ nomorHp: NOMOR, pin: '1234' });
+    const first = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
+    const second = auth.signIn({ phone: PHONE, pin: '1234' });
 
-    expect(kedua.ok).toBe(true);
-    expect(kedua.data.profil.memberId).toBe(pertama.data.profil.memberId);
+    expect(second.ok).toBe(true);
+    expect(second.data.profile.memberId).toBe(first.data.profile.memberId);
     expect(store.readRows('Members')).toHaveLength(1);
   });
 
   it('rejects the wrong PIN', () => {
     const { auth } = build();
 
-    auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
-    const hasil = auth.masuk({ nomorHp: NOMOR, pin: '0000' });
+    auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
+    const result = auth.signIn({ phone: PHONE, pin: '0000' });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.PIN_SALAH);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.WRONG_PIN);
   });
 
   it('does not require a name when signing in again', () => {
     const { auth } = build();
 
-    auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
+    auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
 
-    expect(auth.masuk({ nomorHp: NOMOR, pin: '1234' }).ok).toBe(true);
+    expect(auth.signIn({ phone: PHONE, pin: '1234' }).ok).toBe(true);
   });
 
   it('refuses an account that was deleted', () => {
     const { store, auth } = build();
 
-    auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
+    auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
     store.patchRow('Members', 0, { status: 'terhapus' });
 
-    const hasil = auth.masuk({ nomorHp: NOMOR, pin: '1234' });
+    const result = auth.signIn({ phone: PHONE, pin: '1234' });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.AKUN_TERHAPUS);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.ACCOUNT_DELETED);
   });
 });
 
-describe('profil', () => {
+describe('profile', () => {
   it('returns the profile for a live session', () => {
     const { auth } = build();
 
-    const masuk = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
-    const hasil = auth.profil({ token: masuk.data.token });
+    const signIn = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
+    const result = auth.profile({ token: signIn.data.token });
 
-    expect(hasil.ok).toBe(true);
-    expect(hasil.data.profil.nama).toBe('Budi');
+    expect(result.ok).toBe(true);
+    expect(result.data.profile.name).toBe('Budi');
   });
 
   it('rejects an unknown token', () => {
     const { auth } = build();
 
-    const hasil = auth.profil({ token: 'tidak-ada' });
+    const result = auth.profile({ token: 'tidak-ada' });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.SESI_TIDAK_VALID);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.INVALID_SESSION);
   });
 
   it('rejects an expired session using the injected clock', () => {
-    const { auth, waktu } = build();
+    const { auth, clocks } = build();
 
-    const masuk = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
-    waktu.iso = '2026-01-01T10:29:00.000Z';
-    expect(auth.profil({ token: masuk.data.token }).ok).toBe(true);
+    const signIn = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
+    clocks.iso = '2026-01-01T10:29:00.000Z';
+    expect(auth.profile({ token: signIn.data.token }).ok).toBe(true);
 
-    waktu.iso = '2026-01-01T10:31:00.000Z';
-    const hasil = auth.profil({ token: masuk.data.token });
+    clocks.iso = '2026-01-01T10:31:00.000Z';
+    const result = auth.profile({ token: signIn.data.token });
 
-    expect(hasil.ok).toBe(false);
-    expect(hasil.error.code).toBe(GALAT.SESI_TIDAK_VALID);
+    expect(result.ok).toBe(false);
+    expect(result.error.code).toBe(ERRORS.INVALID_SESSION);
   });
 
   it('expires at exactly 30 minutes', () => {
-    const { auth, waktu } = build();
+    const { auth, clocks } = build();
 
-    const masuk = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
-    waktu.iso = '2026-01-01T10:30:00.000Z';
+    const signIn = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
+    clocks.iso = '2026-01-01T10:30:00.000Z';
 
-    expect(auth.profil({ token: masuk.data.token }).ok).toBe(false);
+    expect(auth.profile({ token: signIn.data.token }).ok).toBe(false);
   });
 
   it('shows progress from recorded purchases', () => {
     const { auth, store } = build();
 
-    const masuk = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
+    const signIn = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
     store.appendRow('Purchases', {
       pembelian_id: 'p1',
-      member_id: masuk.data.profil.memberId,
+      member_id: signIn.data.profile.memberId,
       jumlah_stamp: 4,
       dicatat_oleh: 'admin@tatido.test',
       dibuat_pada: '2026-01-01T09:00:00.000Z',
     });
 
-    const hasil = auth.profil({ token: masuk.data.token });
+    const result = auth.profile({ token: signIn.data.token });
 
-    expect(hasil.data.profil.totalStamp).toBe(4);
-    expect(hasil.data.profil.progres).toBe(4);
+    expect(result.data.profile.totalStamp).toBe(4);
+    expect(result.data.profile.progress).toBe(4);
   });
 
   it('reports progress of 0 again after a full cycle', () => {
     const { auth, store } = build();
 
-    const masuk = auth.masuk({ nomorHp: NOMOR, pin: '1234', nama: 'Budi' });
+    const signIn = auth.signIn({ phone: PHONE, pin: '1234', name: 'Budi' });
     store.appendRow('Purchases', {
       pembelian_id: 'p1',
-      member_id: masuk.data.profil.memberId,
+      member_id: signIn.data.profile.memberId,
       jumlah_stamp: 6,
       dicatat_oleh: 'admin@tatido.test',
       dibuat_pada: '2026-01-01T09:00:00.000Z',
     });
 
-    const hasil = auth.profil({ token: masuk.data.token });
+    const result = auth.profile({ token: signIn.data.token });
 
-    expect(hasil.data.profil.totalStamp).toBe(6);
-    expect(hasil.data.profil.progres).toBe(0);
+    expect(result.data.profile.totalStamp).toBe(6);
+    expect(result.data.profile.progress).toBe(0);
   });
 });
