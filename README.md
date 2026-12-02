@@ -65,6 +65,34 @@ Expired sessions are also removed hourly if you install the trigger once: run `p
 
 The spreadsheet **is** an access boundary. Anyone with view access to it can read every sheet, including member phone numbers, admin emails, and session token hashes. View access does not let them change data through the API — every authorization check happens server-side — but it does let them read the raw rows. Share the spreadsheet only with people who should see that data.
 
+## Testing
+
+Two loops, for two different questions.
+
+### Fast loop: `npm run dev`
+
+```bash
+npm run dev     # build, then serve on http://localhost:8787
+```
+
+Serves `web/` and runs the **real** handlers — `parseParams`, `runAction`, error mapping — against an in-memory fake spreadsheet. Good for UI work and for request/response shape. Change a file, refresh the browser.
+
+What it does **not** prove: real `SpreadsheetApp` behaviour, quotas, and locking across executions. Those only exist in Apps Script.
+
+### Real loop: the `/dev` deployment
+
+Use a throwaway spreadsheet so mistakes never touch member data.
+
+1. Create a test spreadsheet, copy its ID from the URL.
+2. In Apps Script → Project Settings → Script Properties, set `SPREADSHEET_ID` to that test ID. Because the web app has no active document, `openById` wins and the deployment reads the test sheet even though the script is bound to the real one.
+3. `npm run build && npx clasp push`
+4. Deploy → **Test deployments** → copy the URL ending in `/dev`. It runs the most recently saved code and is only reachable by editors, so it never affects customers.
+5. Reload the `/dev` URL after each `clasp push`. No new version, no real deploy.
+
+When you are done, point `SPREADSHEET_ID` back at the production spreadsheet. Forgetting this is the one way to mix test and real data, so it is worth a note to yourself.
+
+`clasp run <functionName>` also exists for invoking a single function once, but it needs extra OAuth setup and does not exercise the web app path, so the `/dev` URL is usually faster.
+
 ## Deploy
 
 Deployment runs through GitHub Actions: tests, build, smoke test, `clasp push`, version deploy, and frontend publication to GitHub Pages. Required secrets:
