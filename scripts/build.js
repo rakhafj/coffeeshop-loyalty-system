@@ -97,11 +97,15 @@ await writeFile(
 
 // clasp membaca .clasp.json dari direktori kerjanya. Berkas ini gitignored,
 // jadi build yang perlu push harus menghasilkannya di sini.
+//
+// rootDir dihitung relatif terhadap letak .clasp.json, jadi di dalam
+// dist/apps-script nilainya harus ".". String kosong membuat clasp memanggil
+// scandir('') dan gagal dengan ENOENT.
 const scriptId = process.env.CLASPRC_SCRIPT_ID;
 if (scriptId) {
   await writeFile(
     `${OUT_DIR}/.clasp.json`,
-    JSON.stringify({ scriptId, rootDir: '' }, null, 2),
+    JSON.stringify({ scriptId, rootDir: '.' }, null, 2),
     'utf8'
   );
 }

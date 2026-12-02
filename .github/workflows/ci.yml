@@ -49,7 +49,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          CLASPRC_SCRIPT_ID: ${{ secrets.CLASPRC_SCRIPT_ID }}
+          CLASPRC_SCRIPT_ID: ${{ secrets.TATIDO_SCRIPT_ID }}
 
       - name: Authenticate clasp
         run: printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
@@ -62,12 +62,13 @@ jobs:
 
       # Memakai --deploymentId agar URL deployment tetap sama antar deploy.
       # Tanpa ini setiap push menghasilkan URL baru, dan data-api-url di
-      # frontend tidak akan pernah menunjuk ke versi terbaru.
+      # frontend tidak akan pernah menunjuk ke versi terbaru. Nilai ini harus
+      # dari deployment versi, bukan @HEAD: HEAD tidak bisa dipin.
       - name: Deploy version
         run: npx clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "CI ${{ github.sha }}"
         working-directory: dist/apps-script
         env:
-          DEPLOYMENT_ID: ${{ secrets.CLASPRC_DEPLOYMENT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.TATIDO_DEPLOYMENT_ID }}
 
   deploy-pages:
     needs: test

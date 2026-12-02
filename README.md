@@ -128,13 +128,17 @@ Use a **throwaway spreadsheet**, so a mistake never touches member data.
 
 Deployment runs through GitHub Actions: tests, build, smoke test, `clasp push`, version deploy, and frontend publication to GitHub Pages. Required secrets:
 
-| Secret | Contents |
-|---|---|
-| `CLASPRC_JSON` | contents of `~/.clasprc.json` from `npx clasp login` |
-| `CLASPRC_SCRIPT_ID` | Apps Script project script ID |
-| `CLASPRC_DEPLOYMENT_ID` | deployment id whose URL the frontend uses |
-| `TATIDO_API_URL` | web app deployment URL, injected into `data-api-url` at deploy time |
+| Secret | Contents | Where to get it |
+|---|---|---|
+| `CLASPRC_JSON` | the whole file | `npx clasp login`, then copy `~/.clasprc.json` |
+| `TATIDO_SCRIPT_ID` | the project's script ID | Project Settings → Script ID, or the `<ID>` in `script.google.com/home/projects/<ID>/edit` |
+| `TATIDO_DEPLOYMENT_ID` | one published version | the `<ID>` in the web app URL `.../macros/s/<ID>/exec` |
+| `TATIDO_API_URL` | the web app URL | that same `/exec` URL in full |
 
-`--deploymentId` is used so the deployment URL does not change on every push. Without it, the frontend would point at a stale version.
+The script ID and the deployment ID are different things at different levels. The script ID identifies the **project** and is what `clasp push` uploads to; you get it from `.clasp.json` after `clasp clone`. The deployment ID identifies **one published version** of that project and is what `clasp deploy` targets; it only exists after you have deployed at least once.
+
+Do not use the `@HEAD` deployment for `--deploymentId`. `clasp deployments` labels the auto-managed test deployment `@HEAD`, and it always serves the latest code, so it cannot be pinned. Create a real deployment (Deploy → New deployment → Web app) and use the ID from its `/exec` URL.
+
+`--deploymentId` is used so the deployment URL does not change on every push. Without it, each push mints a new URL and the frontend would point at a stale version.
 
 The repo must be public to keep GitHub Pages free. That means the code and API shape are readable by anyone, so security rests on server-side permission checks, not on obscurity. The Spreadsheet ID lives in Script Properties, not in the repo.
