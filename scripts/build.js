@@ -107,3 +107,4 @@ if (scriptId) {
 }
 
 console.log(`Build selesai: ${OUT_DIR}/Code.gs`);
+console.log(`clasp: set "rootDir": "${OUT_DIR}" di .clasp.json (lihat .clasp.json.example)`);

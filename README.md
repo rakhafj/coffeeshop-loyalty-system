@@ -37,12 +37,13 @@ These steps need access to the owner's Google account and cannot be automated fr
 
 1. Create an Apps Script project **bound to the spreadsheet** (open the sheet → Extensions → Apps Script). A bound project needs no `SPREADSHEET_ID` when run from the editor, because the script can reach its container directly.
 2. If you need to work from a terminal instead, clone the bound project (`npx clasp clone <scriptId>`) and fill in `scriptId` in `.clasp.json` (see `.clasp.json.example`). `clasp` can clone a bound script but cannot create one.
-3. Set the Script Property `SPREADSHEET_ID` to the spreadsheet ID.
-4. Run `npm run build && npx clasp push`.
-5. Deploy as a Web App (Execute as: Me, Who has access: Anyone) and copy the deployment URL.
-6. Fill the `Admins` sheet with the first Admin's email.
+3. **Set `"rootDir": "dist/apps-script"` in `.clasp.json`.** The build writes `Code.gs` and `appsscript.json` there. With the default root, clasp looks for `appsscript.json` in the repo root and fails with `no such file or directory`.
+4. Set the Script Property `SPREADSHEET_ID` to the spreadsheet ID.
+5. Run `npm run build && npx clasp push`.
+6. Deploy as a Web App (Execute as: Me, Who has access: Anyone) and copy the deployment URL.
+7. Fill the `Admins` sheet with the first Admin's email.
 
-Step 3 is not optional even for a bound script: **a bound script loses its "active spreadsheet" when it runs as a web app**, so the deployment falls back to `openById`.
+Step 4 is not optional even for a bound script: **a bound script loses its "active spreadsheet" when it runs as a web app**, so the deployment falls back to `openById`.
 
 The five sheets do not need to be created by hand: the first API request creates any missing sheet, inside a lock.
 
