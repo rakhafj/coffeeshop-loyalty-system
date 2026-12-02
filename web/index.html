@@ -8,22 +8,65 @@
   </head>
   <body>
     <main class="card">
-      <h1>Tatido Loyalty</h1>
-      <p class="lede">Program loyalitas kedai kopi Tatido.</p>
+      <header class="brand">
+        <h1>Tatido Loyalty</h1>
+        <p class="lede">Kumpulkan huruf TATIDO, tukar dengan kopi gratis.</p>
+      </header>
 
-      <dl class="status">
-        <dt>Status server</dt>
-        <dd id="status">Menghubungi server…</dd>
+      <section id="view-masuk">
+        <form id="form-masuk" novalidate>
+          <label>
+            Nomor HP
+            <input
+              id="nomor_hp"
+              name="nomor_hp"
+              type="tel"
+              inputmode="tel"
+              placeholder="0812 3456 7890"
+              autocomplete="tel"
+            />
+          </label>
 
-        <dt>Sheet terpasang</dt>
-        <dd id="sheets">—</dd>
+          <label>
+            PIN
+            <input
+              id="pin"
+              name="pin"
+              type="password"
+              inputmode="numeric"
+              placeholder="4–6 digit"
+              autocomplete="current-password"
+            />
+          </label>
 
-        <dt>Diperiksa</dt>
-        <dd id="checked">—</dd>
-      </dl>
+          <label id="label-nama" hidden>
+            Nama
+            <input id="nama" name="nama" type="text" placeholder="Nama kamu" autocomplete="name" />
+            <span class="hint">Diperlukan sekali, saat pertama kali mendaftar.</span>
+          </label>
+
+          <button type="submit" id="tombol-masuk">Masuk</button>
+          <p class="error" id="error-masuk" role="alert" hidden></p>
+        </form>
+      </section>
+
+      <section id="view-dashboard" hidden>
+        <p class="sapaan">Hai, <strong id="nama-member">—</strong></p>
+
+        <div class="stamps" id="stamps" aria-label="Progres TATIDO"></div>
+
+        <dl class="status">
+          <dt>Huruf terkumpul</dt>
+          <dd id="progres">—</dd>
+
+          <dt>Total stamp</dt>
+          <dd id="total-stamp">—</dd>
+        </dl>
+
+        <button type="button" id="tombol-keluar" class="sekunder">Keluar</button>
+      </section>
 
       <p class="detail" id="detail"></p>
-      <button id="refresh" type="button">Periksa lagi</button>
     </main>
     <script src="app.js" type="module"></script>
   </body>

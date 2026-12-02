@@ -103,6 +103,21 @@ export function handleRequest(params, deps, defaultAction) {
     if (action === 'skeleton') {
       return ok(deps.skeletonService.getSkeleton());
     }
+
+    if (action === 'masuk') {
+      var masuk = deps.authService.masuk({
+        nomorHp: params.nomor_hp,
+        pin: params.pin,
+        nama: params.nama,
+      });
+      return masuk.ok ? ok(masuk.data) : fail(masuk.error.code, masuk.error.message);
+    }
+
+    if (action === 'profil') {
+      var profil = deps.authService.profil({ token: params.token });
+      return profil.ok ? ok(profil.data) : fail(profil.error.code, profil.error.message);
+    }
+
     return fail('UNKNOWN_ACTION', 'Aksi tidak dikenal: ' + action);
   } catch (error) {
     var classified = classify(error);

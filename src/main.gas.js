@@ -1,5 +1,7 @@
 import { createSheetStore } from './adapters/sheet-store.gas.js';
 import { createPlatform } from './adapters/platform.gas.js';
+import { createCrypto } from './adapters/crypto.gas.js';
+import { createAuthService } from './domain/auth.js';
 import { createSkeletonService } from './domain/skeleton.js';
 import { checkSchema, SHEETS } from './domain/schema.js';
 import { expiredSessionRows, summarize } from './domain/maintenance.js';
@@ -35,6 +37,7 @@ export function doPost(e) {
 export function buildDependencies() {
   var store = createSheetStore();
   var platform = createPlatform();
+  var crypto = createCrypto();
 
   platform.withLock(function () {
     provisionMissingSheets(store);
@@ -47,6 +50,13 @@ export function buildDependencies() {
       store: store,
       clock: platform.clock,
       newId: platform.newId,
+    }),
+    authService: createAuthService({
+      store: store,
+      clock: platform.clock,
+      newId: platform.newId,
+      digest: crypto.digest,
+      hashToken: crypto.hashToken,
     }),
   };
 }

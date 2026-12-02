@@ -110,6 +110,60 @@ check(
 check('trigger installed once', context.pasangTriggerPembersihan() === 1);
 check('trigger is not duplicated', context.pasangTriggerPembersihan() === 0);
 
+// --- member masuk (ticket 02) ------------------------------------------------
+{
+  // Lingkungan bersih: sheet kosong, satu member.
+  const authEnv = await loadGasBundle({ properties: { SPREADSHEET_ID: 'x' } });
+
+  const tanpaNama = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'masuk', nomor_hp: '081234567890', pin: '1234' },
+  });
+  check(
+    'registering without a name is refused',
+    tanpaNama.ok === false && tanpaNama.error.code === 'NAMA_WAJIB'
+  );
+
+  const daftar = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'masuk', nomor_hp: '0812-3456-7890', pin: '1234', nama: 'Budi' },
+  });
+  check('registering with a name succeeds', daftar.ok === true && daftar.data.token);
+  check('new member starts at zero progress', daftar.data.profil.progres === 0);
+  check('phone is normalised to +62', daftar.data.profil.nomorHp === '+6281234567890');
+
+  const memberRow = authEnv.spreadsheet.getSheetByName('Members').rows[0];
+  // Memeriksa substring "1234" tidak sah: hash heksadesimal acak bisa
+  // mengandung urutan itu. Yang benar-benar penting adalah isi kolomnya.
+  check('PIN column is a hash, not the PIN', memberRow[3] !== '1234' && String(memberRow[3]).length >= 32);
+  check('PIN is stored as a hash with a salt', Boolean(memberRow[3]) && Boolean(memberRow[4]));
+  check('no column equals the raw PIN', !memberRow.includes('1234'));
+
+  const profil = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'profil', token: daftar.data.token },
+  });
+  check('profile loads with a live token', profil.ok === true && profil.data.profil.nama === 'Budi');
+
+  const pinSalah = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'masuk', nomor_hp: '081234567890', pin: '9999' },
+  });
+  check('wrong PIN is rejected', pinSalah.ok === false && pinSalah.error.code === 'PIN_SALAH');
+
+  const masukLagi = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'masuk', nomor_hp: '+62 812 3456 7890', pin: '1234' },
+  });
+  check(
+    'same number in another form returns the same Member',
+    masukLagi.ok === true && masukLagi.data.profil.memberId === daftar.data.profil.memberId
+  );
+
+  const tokenPalsu = callGas(authEnv.context, 'doPost', {
+    parameter: { action: 'profil', token: 'tidak-ada' },
+  });
+  check(
+    'unknown token is refused with a session error',
+    tokenPalsu.ok === false && tokenPalsu.error.code === 'SESI_TIDAK_VALID'
+  );
+}
+
 // --- error mapping ----------------------------------------------------------
 const noAction = callGas(context, 'doPost', { parameter: {} });
 check('missing action rejected', noAction.ok === false && noAction.error.code === 'MISSING_ACTION');

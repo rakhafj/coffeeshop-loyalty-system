@@ -24,9 +24,13 @@ const EXPORTS = {
     'totalStampOf',
   ],
   './src/domain/maintenance.js': ['expiredSessionRows', 'summarize'],
+  './src/domain/phone.js': ['normalizePhone'],
+  './src/domain/credentials.js': ['validatePin', 'hashPin', 'verifyPin'],
+  './src/domain/auth.js': ['createAuthService', 'GALAT', 'SESSION_MENIT'],
   './src/domain/skeleton.js': ['createSkeletonService'],
   './src/adapters/sheet-store.gas.js': ['createSheetStore'],
   './src/adapters/platform.gas.js': ['createPlatform'],
+  './src/adapters/crypto.gas.js': ['createCrypto'],
   './src/api/handler.gas.js': ['handleRequest', 'parseParams', 'runAction'],
   './src/main.gas.js': [
     'doGet',

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
@@ -140,7 +141,17 @@ export async function loadGasBundle(options = {}) {
       openById: () => spreadsheet,
       getUi: () => ui,
     },
-    Utilities: { getUuid: () => crypto.randomUUID() },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      // Utilities.computeDigest mengembalikan array byte bertanda; tiru
+      // bentuk itu agar adaptor kripto menguji jalur yang sama.
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      Charset: { UTF_8: 'UTF_8' },
+      computeDigest: (_algo, text) => {
+        const hash = createHash('sha256').update(String(text), 'utf8').digest();
+        return Array.from(hash, (b) => (b > 127 ? b - 256 : b));
+      },
+    },
     LockService: {
       getScriptLock: () => ({
         tryLock: () => !lockFails,

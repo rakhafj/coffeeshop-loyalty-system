@@ -52,5 +52,18 @@ export function createMemoryStore() {
       const sheet = sheets.get(name);
       return sheet ? [...sheet.header] : undefined;
     },
+
+    /**
+     * Hanya untuk tes: mengubah baris data secara langsung.
+     *
+     * Dipakai untuk menyiapkan keadaan yang belum punya aksi sendiri, seperti
+     * akun yang sudah dihapus. readRows mengembalikan salinan, jadi mutasi
+     * pada hasilnya tidak berpengaruh.
+     */
+    patchRow(name, index, changes) {
+      const sheet = sheets.get(name);
+      if (!sheet || !sheet.rows[index]) throw new Error(`Baris tidak ada: ${name}[${index}]`);
+      Object.assign(sheet.rows[index], changes);
+    },
   };
 }
