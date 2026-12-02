@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.clasp.json
+.env
+*.log
+.DS_Store
+
+# Session tooling config, not project content
+.commandcode/

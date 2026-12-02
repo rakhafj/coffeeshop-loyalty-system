@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  lettersAt,
+  progressAt,
+  rewardsEarnedAt,
+  saldoRewardAt,
+  stampedPurchases,
+} from '../../src/domain/tatido.js';
+
+describe('lettersAt', () => {
+  it('walks the TATIDO letters in order from T', () => {
+    expect(lettersAt(0, 6)).toEqual(['T', 'A', 'T', 'I', 'D', 'O']);
+  });
+
+  it('starts the second cycle at T again', () => {
+    expect(lettersAt(6, 1)).toEqual(['T']);
+    expect(lettersAt(7, 2)).toEqual(['A', 'T']);
+  });
+
+  it('crosses a cycle boundary inside one span', () => {
+    expect(lettersAt(4, 3)).toEqual(['D', 'O', 'T']);
+  });
+
+  it('returns nothing for a zero-length span', () => {
+    expect(lettersAt(3, 0)).toEqual([]);
+  });
+
+  it('rejects a negative or fractional count', () => {
+    expect(() => lettersAt(0, -1)).toThrow();
+    expect(() => lettersAt(0, 1.5)).toThrow();
+  });
+
+  it('rejects a negative or fractional start', () => {
+    expect(() => lettersAt(-1, 1)).toThrow();
+    expect(() => lettersAt(0.5, 1)).toThrow();
+  });
+});
+
+describe('progressAt', () => {
+  it('is the position inside the current cycle', () => {
+    expect(progressAt(0)).toBe(0);
+    expect(progressAt(5)).toBe(5);
+    expect(progressAt(6)).toBe(0);
+    expect(progressAt(7)).toBe(1);
+  });
+});
+
+describe('rewardsEarnedAt', () => {
+  it('earns one reward per completed cycle', () => {
+    expect(rewardsEarnedAt(0)).toBe(0);
+    expect(rewardsEarnedAt(5)).toBe(0);
+    expect(rewardsEarnedAt(6)).toBe(1);
+    expect(rewardsEarnedAt(13)).toBe(2);
+  });
+});
+
+describe('saldoRewardAt', () => {
+  it('subtracts vouchers that were issued and not cancelled', () => {
+    expect(saldoRewardAt(12, 0)).toBe(2);
+    expect(saldoRewardAt(12, 2)).toBe(0);
+  });
+
+  it('can go negative when more vouchers exist than completed cycles', () => {
+    expect(saldoRewardAt(6, 2)).toBe(-1);
+  });
+});
+
+describe('stampedPurchases', () => {
+  it('assigns consecutive letters across purchases, crossing cycles', () => {
+    const purchases = [
+      { id: 'p1', jumlahStamp: 4 },
+      { id: 'p2', jumlahStamp: 3 },
+      { id: 'p3', jumlahStamp: 1 },
+    ];
+
+    expect(stampedPurchases(purchases).map((p) => p.letters)).toEqual([
+      ['T', 'A', 'T', 'I'],
+      ['D', 'O', 'T'],
+      ['A'],
+    ]);
+  });
+
+  it('keeps a purchase letter assignment stable on repeated calls', () => {
+    const purchases = [{ id: 'p1', jumlahStamp: 2 }];
+
+    expect(stampedPurchases(purchases)).toEqual(stampedPurchases(purchases));
+  });
+});
