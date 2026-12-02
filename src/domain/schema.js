@@ -35,20 +35,48 @@ export const SHEETS = {
 
 export const SHEET_NAMES = Object.keys(SHEETS);
 
-export function missingSheets(existingHeaders) {
+function headerMatches(expected, actual) {
+  return (
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    expected.every((column, index) => actual[index] === column)
+  );
+}
+
+/**
+ * Memeriksa keadaan setiap sheet terhadap skema.
+ *
+ * `missing` berarti sheet belum ada sama sekali dan aman dibuat.
+ * `drifted` berarti sheet ada tetapi headernya berbeda. Ini sengaja
+ * dipisahkan: sheet yang drifted tidak boleh diperbaiki otomatis, karena
+ * menimpa baris pertama akan membuat data di bawahnya kehilangan kolomnya.
+ * Pemilik kedai yang memutuskan cara membereskannya.
+ */
+export function checkSchema(existingHeaders, existingSheetNames) {
+  const known = existingSheetNames ? new Set(existingSheetNames) : null;
   const missing = {};
+  const drifted = {};
+
   for (const name of SHEET_NAMES) {
-    const header = existingHeaders[name];
     const expected = SHEETS[name];
-    const matches =
-      Array.isArray(header) &&
-      header.length === expected.length &&
-      expected.every((column, index) => header[index] === column);
-    if (!matches) {
+    const header = existingHeaders ? existingHeaders[name] : undefined;
+    const exists = known ? known.has(name) : header !== undefined;
+
+    if (!exists || (Array.isArray(header) && header.length === 0)) {
       missing[name] = expected;
+      continue;
+    }
+
+    if (!headerMatches(expected, header)) {
+      drifted[name] = { expected, actual: header || [] };
     }
   }
-  return missing;
+
+  return { missing, drifted };
+}
+
+export function missingSheets(existingHeaders, existingSheetNames) {
+  return checkSchema(existingHeaders, existingSheetNames).missing;
 }
 
 export function describeSkeleton() {

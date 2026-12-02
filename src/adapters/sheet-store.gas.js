@@ -45,20 +45,19 @@ export function createSheetStore() {
   }
 
   return {
-    ensureSheet: function (name, header) {
-      var sheet = sheetFor(name);
-      if (!sheet) {
-        sheet = spreadsheet.insertSheet(name);
-      }
-      var current = sheet.getRange(1, 1, 1, header.length).getValues()[0];
-      var matches =
-        current.length === header.length &&
-        header.every(function (column, index) {
-          return current[index] === column;
-        });
-      if (!matches) {
-        sheet.getRange(1, 1, 1, header.length).setValues([header]);
-      }
+    /**
+     * Membuat sheet hanya bila benar-benar belum ada.
+     *
+     * Sengaja tidak pernah menimpa header sheet yang sudah ada. Header yang
+     * berbeda dilaporkan sebagai drift, bukan diperbaiki: pemilik kedai
+     * mengedit sheet ini langsung, dan menimpa baris pertama akan membuat
+     * data di bawahnya kehilangan kolomnya tanpa jejak.
+     */
+    createSheet: function (name, header) {
+      if (sheetFor(name)) return false;
+      var sheet = spreadsheet.insertSheet(name);
+      sheet.getRange(1, 1, 1, header.length).setValues([header]);
+      return true;
     },
 
     readHeaders: function () {
@@ -101,6 +100,34 @@ export function createSheetStore() {
         });
         return row;
       });
+    },
+
+    /**
+     * Menghapus baris data berdasarkan nomor baris sheet (1 = header).
+     *
+     * Dihapus dari bawah ke atas agar nomor baris di atasnya tidak bergeser
+     * di tengah proses. Kalau menghapus dari atas, setiap penghapusan
+     * menggeser sisa baris dan nomor yang sudah dihitung jadi salah.
+     */
+    deleteRows: function (name, rowNumbers) {
+      var sheet = sheetFor(name);
+      if (!sheet || !rowNumbers.length) return 0;
+
+      var sorted = rowNumbers.slice().sort(function (a, b) {
+        return b - a;
+      });
+
+      sorted.forEach(function (rowNumber) {
+        sheet.deleteRow(rowNumber);
+      });
+
+      return sorted.length;
+    },
+
+    rowCount: function (name) {
+      var sheet = sheetFor(name);
+      if (!sheet) return 0;
+      return Math.max(sheet.getLastRow() - 1, 0);
     },
   };
 }

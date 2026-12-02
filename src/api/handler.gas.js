@@ -14,8 +14,25 @@ function ok(data) {
   return jsonResponse({ ok: true, data: data });
 }
 
-function fail(code, message) {
-  return jsonResponse({ ok: false, error: { code: code, message: message } });
+function fail(code, message, retryable) {
+  var error = { code: code, message: message };
+  if (retryable) error.retryable = true;
+  return jsonResponse({ ok: false, error: error });
+}
+
+/**
+ * Menerjemahkan kegagalan menjadi kode yang bisa diperiksa program.
+ *
+ * `LOCK_TIMEOUT` berarti ada penulisan lain yang sedang berjalan. Itu keadaan
+ * normal di hari sibuk, bukan kerusakan, jadi pemanggil harus tahu bahwa
+ * mencoba lagi adalah respons yang benar.
+ */
+function classify(error) {
+  var message = String(error && error.message ? error.message : error);
+  if (message === 'LOCK_TIMEOUT') {
+    return { code: 'LOCK_TIMEOUT', message: 'Sedang ada penulisan lain, coba lagi', retryable: true };
+  }
+  return { code: 'INTERNAL_ERROR', message: message, retryable: false };
 }
 
 /**
@@ -54,6 +71,22 @@ export function parseParams(e) {
   return params;
 }
 
+/**
+ * Membungkus seluruh penanganan request, termasuk penyusunan dependensi.
+ *
+ * Penyusunan dependensi ikut di dalam try karena di situlah kunci diambil.
+ * Kalau hanya dispatch aksi yang dibungkus, kegagalan mendapatkan kunci akan
+ * lolos sebagai exception tak tertangani, bukan sebagai respons JSON.
+ */
+export function runAction(params, buildDeps, defaultAction) {
+  try {
+    return handleRequest(params, buildDeps(), defaultAction);
+  } catch (error) {
+    var classified = classify(error);
+    return fail(classified.code, classified.message, classified.retryable);
+  }
+}
+
 export function handleRequest(params, deps, defaultAction) {
   var action = params.action || defaultAction;
   if (!action) {
@@ -66,6 +99,7 @@ export function handleRequest(params, deps, defaultAction) {
     }
     return fail('UNKNOWN_ACTION', 'Aksi tidak dikenal: ' + action);
   } catch (error) {
-    return fail('INTERNAL_ERROR', String(error && error.message ? error.message : error));
+    var classified = classify(error);
+    return fail(classified.code, classified.message, classified.retryable);
   }
 }

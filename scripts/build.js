@@ -7,7 +7,13 @@ const OUT_DIR = 'dist/apps-script';
 // dan untuk menulis jembatan `var x = ...` yang membuat nama-nama itu
 // terlihat sebagai fungsi global di Apps Script.
 const EXPORTS = {
-  './src/domain/schema.js': ['SHEETS', 'SHEET_NAMES', 'missingSheets', 'describeSkeleton'],
+  './src/domain/schema.js': [
+    'SHEETS',
+    'SHEET_NAMES',
+    'checkSchema',
+    'missingSheets',
+    'describeSkeleton',
+  ],
   './src/domain/tatido.js': [
     'TATIDO',
     'lettersAt',
@@ -17,11 +23,24 @@ const EXPORTS = {
     'stampedPurchases',
     'totalStampOf',
   ],
+  './src/domain/maintenance.js': ['expiredSessionRows', 'summarize'],
   './src/domain/skeleton.js': ['createSkeletonService'],
   './src/adapters/sheet-store.gas.js': ['createSheetStore'],
   './src/adapters/platform.gas.js': ['createPlatform'],
-  './src/api/handler.gas.js': ['handleRequest', 'parseParams'],
-  './src/main.gas.js': ['doGet', 'doPost', 'buildDependencies', 'provisionSheets'],
+  './src/api/handler.gas.js': ['handleRequest', 'parseParams', 'runAction'],
+  './src/main.gas.js': [
+    'doGet',
+    'doPost',
+    'buildDependencies',
+    'provisionMissingSheets',
+    'onOpen',
+    'menuPeriksaSheet',
+    'menuBersihkanSesi',
+    'menuRingkasan',
+    'menuBukaAplikasi',
+    'bersihkanSesiKedaluwarsa',
+    'pasangTriggerPembersihan',
+  ],
 };
 
 const GLOBAL_NAME = '__tatido';

@@ -42,9 +42,28 @@ These steps need access to the owner's Google account and cannot be automated fr
 5. Deploy as a Web App (Execute as: Me, Who has access: Anyone) and copy the deployment URL.
 6. Fill the `Admins` sheet with the first Admin's email.
 
-Step 3 is not optional even for a bound script: **a bound script loses its "active spreadsheet" when it runs as a web app**, so the deployment falls back to `openById`. Running `provisionSheets` from the editor uses the bound spreadsheet and needs no property.
+Step 3 is not optional even for a bound script: **a bound script loses its "active spreadsheet" when it runs as a web app**, so the deployment falls back to `openById`.
 
-The five sheets do not need to be created by hand: the first API request creates any missing sheet, inside a lock. The `provisionSheets` function is still available if you want to set them up ahead of time.
+The five sheets do not need to be created by hand: the first API request creates any missing sheet, inside a lock.
+
+## The Tatido menu
+
+Because the script is bound to the spreadsheet, it adds a **Tatido** menu next to Help. Reopen the spreadsheet if it does not appear yet — `onOpen` runs when the document opens.
+
+| Item | What it does |
+|---|---|
+| Check sheets | Creates missing sheets and reports any header that differs |
+| Clean expired sessions | Deletes expired `Sessions` rows |
+| Summary | Active members, total stamps, vouchers issued and redeemed |
+| Open app | Opens the deployed web app (needs Script Property `APP_URL`) |
+
+A sheet whose header does not match the schema is **reported, never repaired** (ADR-0012). Overwriting row 1 would orphan the columns below it, and the owner edits these sheets directly. To start over, rename the offending sheet and run Check sheets again.
+
+Expired sessions are also removed hourly if you install the trigger once: run `pasangTriggerPembersihan` from the Apps Script editor.
+
+## Who can see the data
+
+The spreadsheet **is** an access boundary. Anyone with view access to it can read every sheet, including member phone numbers, admin emails, and session token hashes. View access does not let them change data through the API — every authorization check happens server-side — but it does let them read the raw rows. Share the spreadsheet only with people who should see that data.
 
 ## Deploy
 

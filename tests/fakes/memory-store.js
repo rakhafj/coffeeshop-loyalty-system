@@ -2,12 +2,10 @@ export function createMemoryStore() {
   const sheets = new Map();
 
   return {
-    ensureSheet(name, header) {
-      if (!sheets.has(name)) {
-        sheets.set(name, { header: [...header], rows: [] });
-      } else {
-        sheets.get(name).header = [...header];
-      }
+    createSheet(name, header) {
+      if (sheets.has(name)) return false;
+      sheets.set(name, { header: [...header], rows: [] });
+      return true;
     },
 
     readHeaders() {
@@ -28,6 +26,36 @@ export function createMemoryStore() {
       const sheet = sheets.get(name);
       if (!sheet) return [];
       return sheet.rows.map((row) => ({ ...row }));
+    },
+
+    deleteRows(name, rowNumbers) {
+      const sheet = sheets.get(name);
+      if (!sheet) return 0;
+
+      const zeroBased = rowNumbers
+        .slice()
+        .sort((a, b) => b - a)
+        .map((rowNumber) => rowNumber - 2);
+
+      for (const index of zeroBased) {
+        if (index < 0 || index >= sheet.rows.length) {
+          throw new Error(`Nomor baris di luar jangkauan: ${index + 2}`);
+        }
+        sheet.rows.splice(index, 1);
+      }
+
+      return zeroBased.length;
+    },
+
+    rowCount(name) {
+      const sheet = sheets.get(name);
+      return sheet ? sheet.rows.length : 0;
+    },
+
+    /** Hanya untuk tes: membaca header yang tersimpan apa adanya. */
+    inspectHeader(name) {
+      const sheet = sheets.get(name);
+      return sheet ? [...sheet.header] : undefined;
     },
   };
 }
