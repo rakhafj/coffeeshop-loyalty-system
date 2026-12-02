@@ -3,39 +3,34 @@ import { mkdir, writeFile } from 'node:fs/promises';
 
 const OUT_DIR = 'dist/apps-script';
 
-const DOMAIN_EXPORTS = [
-  'SHEETS',
-  'SHEET_NAMES',
-  'missingSheets',
-  'describeSkeleton',
-  'createSkeletonService',
-  'TATIDO',
-  'lettersAt',
-  'progressAt',
-  'rewardsEarnedAt',
-  'saldoRewardAt',
-  'stampedPurchases',
-];
+// Satu daftar ekspor. Daftar ini dipakai dua kali: untuk membentuk bundel
+// dan untuk menulis jembatan `var x = ...` yang membuat nama-nama itu
+// terlihat sebagai fungsi global di Apps Script.
+const EXPORTS = {
+  './src/domain/schema.js': ['SHEETS', 'SHEET_NAMES', 'missingSheets', 'describeSkeleton'],
+  './src/domain/tatido.js': [
+    'TATIDO',
+    'lettersAt',
+    'progressAt',
+    'rewardsEarnedAt',
+    'saldoRewardAt',
+    'stampedPurchases',
+    'totalStampOf',
+  ],
+  './src/domain/skeleton.js': ['createSkeletonService'],
+  './src/adapters/sheet-store.gas.js': ['createSheetStore'],
+  './src/adapters/platform.gas.js': ['createPlatform'],
+  './src/api/handler.gas.js': ['handleRequest'],
+  './src/main.gas.js': ['doGet', 'doPost', 'buildDependencies', 'provisionSheets'],
+};
 
-const PLATFORM_EXPORTS = [
-  'createSheetStore',
-  'createPlatform',
-  'handleRequest',
-  'doGet',
-  'doPost',
-  'buildDependencies',
-  'provisionSheets',
-];
+const GLOBAL_NAME = '__tatido';
 
-const entrySource = `
-export { SHEETS, SHEET_NAMES, missingSheets, describeSkeleton } from './src/domain/schema.js';
-export { createSkeletonService } from './src/domain/skeleton.js';
-export { TATIDO, lettersAt, progressAt, rewardsEarnedAt, saldoRewardAt, stampedPurchases } from './src/domain/tatido.js';
-export { createSheetStore } from './src/adapters/sheet-store.gas.js';
-export { createPlatform } from './src/adapters/platform.gas.js';
-export { handleRequest } from './src/api/handler.gas.js';
-export { doGet, doPost, buildDependencies, provisionSheets } from './src/main.gas.js';
-`;
+const entrySource = Object.entries(EXPORTS)
+  .map(([module, names]) => `export { ${names.join(', ')} } from '${module}';`)
+  .join('\n');
+
+const allNames = Object.values(EXPORTS).flat();
 
 await mkdir(OUT_DIR, { recursive: true });
 
@@ -47,23 +42,17 @@ const bundle = await build({
   },
   bundle: true,
   format: 'iife',
-  globalName: '__tatido',
+  globalName: GLOBAL_NAME,
   target: 'es2019',
   write: false,
   legalComments: 'none',
 });
 
-const bundleCode = bundle.outputFiles[0].text;
-
-const allNames = [...DOMAIN_EXPORTS, ...PLATFORM_EXPORTS].filter(
-  (name, index, list) => list.indexOf(name) === index
-);
-
 const glue = [
   '// Berkas hasil build. Jangan diedit langsung; sunting src/ lalu jalankan npm run build.',
-  bundleCode,
+  bundle.outputFiles[0].text,
   '',
-  ...allNames.map((name) => `var ${name} = __tatido.${name};`),
+  ...allNames.map((name) => `var ${name} = ${GLOBAL_NAME}.${name};`),
   '',
 ].join('\n');
 
@@ -86,5 +75,16 @@ await writeFile(
   ),
   'utf8'
 );
+
+// clasp membaca .clasp.json dari direktori kerjanya. Berkas ini gitignored,
+// jadi build yang perlu push harus menghasilkannya di sini.
+const scriptId = process.env.CLASPRC_SCRIPT_ID;
+if (scriptId) {
+  await writeFile(
+    `${OUT_DIR}/.clasp.json`,
+    JSON.stringify({ scriptId, rootDir: '' }, null, 2),
+    'utf8'
+  );
+}
 
 console.log(`Build selesai: ${OUT_DIR}/Code.gs`);

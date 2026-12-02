@@ -38,11 +38,21 @@ export function saldoRewardAt(totalStamp, vouchersNotCancelled) {
   return rewardsEarnedAt(totalStamp) - vouchersNotCancelled;
 }
 
+export function totalStampOf(purchases) {
+  return purchases.reduce((sum, purchase) => sum + Number(purchase.jumlah_stamp), 0);
+}
+
+/**
+ * Menempelkan huruf TATIDO ke setiap Pembelian, berurutan menurut waktu.
+ * Menerima baris apa adanya dari sheet, sehingga pemanggil tidak perlu
+ * menerjemahkan nama kolom.
+ */
 export function stampedPurchases(purchases) {
   let cursor = 0;
   return purchases.map((purchase) => {
-    const letters = lettersAt(cursor, purchase.jumlahStamp);
-    cursor += purchase.jumlahStamp;
+    const jumlah = Number(purchase.jumlah_stamp);
+    const letters = lettersAt(cursor, jumlah);
+    cursor += jumlah;
     return { ...purchase, letters };
   });
 }

@@ -26,7 +26,10 @@ jobs:
         run: npm run build
 
       - name: Smoke test the built bundle
-        run: node scripts/smoke-gas.mjs
+        run: npm run smoke
+
+      - name: Validate dependency contract
+        run: node scripts/check-deps.mjs
 
   deploy-apps-script:
     needs: test
@@ -45,6 +48,8 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          CLASPRC_SCRIPT_ID: ${{ secrets.CLASPRC_SCRIPT_ID }}
 
       - name: Authenticate clasp
         run: printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
@@ -55,9 +60,14 @@ jobs:
         run: npx clasp push --force
         working-directory: dist/apps-script
 
+      # Memakai --deploymentId agar URL deployment tetap sama antar deploy.
+      # Tanpa ini setiap push menghasilkan URL baru, dan data-api-url di
+      # frontend tidak akan pernah menunjuk ke versi terbaru.
       - name: Deploy version
-        run: npx clasp deploy --description "CI ${{ github.sha }}"
+        run: npx clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "CI ${{ github.sha }}"
         working-directory: dist/apps-script
+        env:
+          DEPLOYMENT_ID: ${{ secrets.CLASPRC_DEPLOYMENT_ID }}
 
   deploy-pages:
     needs: test
@@ -71,6 +81,11 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Inject API URL into the frontend
+        run: node scripts/inject-api-url.mjs
+        env:
+          API_URL: ${{ secrets.TATIDO_API_URL }}
 
       - uses: actions/configure-pages@v4
 

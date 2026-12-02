@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** selesai (kecuali verifikasi deploy sungguhan)
 
 - [x] Frontend statis dapat di-deploy dan diakses lewat URL, menampilkan data hasil panggilan API
 - [x] API Apps Script menerima request form-encoded dan membalas JSON berbentuk `{ ok, data }` atau `{ ok: false, error }`
@@ -14,5 +14,13 @@
 - [x] Satu tes inti domain berjalan di Node + Vitest, dan CI menjalankannya bersama deploy Apps Script serta Pages
 - [x] Ada fake in-memory yang memenuhi kontrak port penyimpanan, dipakai tes domain
 
-**Catatan implementasi:** deploy ke Apps Script dan GitHub Pages sudah dikonfigurasi di CI, tetapi belum pernah dijalankan karena butuh kredensial pemilik (`CLASPRC_JSON`) dan remote GitHub. Bundel hasil build diverifikasi lewat smoke test yang menjalankan `Code.gs` dengan global Apps Script tiruan.
+**Bukti yang sudah dijalankan:**
 
+- 19 tes domain lulus di Node + Vitest.
+- `npm run smoke` menjalankan `Code.gs` hasil build dengan global Apps Script tiruan: `doGet`, `doPost`, penolakan aksi tidak dikenal, dan pemanggilan fungsi domain lewat nama global semuanya lulus.
+- Pemasangan sheet otomatis diverifikasi: spreadsheet kosong, satu request, lima sheet terbentuk dengan header yang benar, `sheetsReady` bernilai true. Tidak ada langkah manual.
+- Pemasangan ulang idempoten: menjalankan `provisionSheets` dua kali tidak membuat sheet ganda.
+- Frontend diverifikasi memakai `POST` form-encoded dengan field `action`, sesuai ADR-0008, dan menangani keadaan belum dikonfigurasi, galat server, serta galat jaringan.
+- `scripts/check-deps.mjs` menjaga agar `src/domain` tidak pernah menyentuh API Google.
+
+**Yang belum diverifikasi:** deploy sungguhan ke Apps Script dan GitHub Pages. Langkah CI sudah ditulis, termasuk `--deploymentId` agar URL stabil dan penyuntikan `data-api-url` saat deploy, tetapi belum pernah dijalankan karena butuh kredensial pemilik. Kegagalan pertama di CI kemungkinan besar ada di langkah clasp, bukan di kode.

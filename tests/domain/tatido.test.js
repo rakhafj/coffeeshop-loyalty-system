@@ -6,6 +6,7 @@ import {
   rewardsEarnedAt,
   saldoRewardAt,
   stampedPurchases,
+  totalStampOf,
 } from '../../src/domain/tatido.js';
 
 describe('lettersAt', () => {
@@ -69,9 +70,9 @@ describe('saldoRewardAt', () => {
 describe('stampedPurchases', () => {
   it('assigns consecutive letters across purchases, crossing cycles', () => {
     const purchases = [
-      { id: 'p1', jumlahStamp: 4 },
-      { id: 'p2', jumlahStamp: 3 },
-      { id: 'p3', jumlahStamp: 1 },
+      { pembelian_id: 'p1', jumlah_stamp: 4 },
+      { pembelian_id: 'p2', jumlah_stamp: 3 },
+      { pembelian_id: 'p3', jumlah_stamp: 1 },
     ];
 
     expect(stampedPurchases(purchases).map((p) => p.letters)).toEqual([
@@ -81,9 +82,25 @@ describe('stampedPurchases', () => {
     ]);
   });
 
+  it('accepts sheet rows as they come, with jumlah_stamp as a string', () => {
+    const rows = [{ pembelian_id: 'p1', jumlah_stamp: '2' }];
+
+    expect(stampedPurchases(rows)[0].letters).toEqual(['T', 'A']);
+  });
+
   it('keeps a purchase letter assignment stable on repeated calls', () => {
-    const purchases = [{ id: 'p1', jumlahStamp: 2 }];
+    const purchases = [{ pembelian_id: 'p1', jumlah_stamp: 2 }];
 
     expect(stampedPurchases(purchases)).toEqual(stampedPurchases(purchases));
+  });
+});
+
+describe('totalStampOf', () => {
+  it('sums stamp counts rather than counting rows', () => {
+    expect(totalStampOf([{ jumlah_stamp: 3 }, { jumlah_stamp: '2' }])).toBe(5);
+  });
+
+  it('is zero for a member with no purchases', () => {
+    expect(totalStampOf([])).toBe(0);
   });
 });

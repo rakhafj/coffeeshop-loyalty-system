@@ -93,6 +93,17 @@ const assertions = [
   ['request id is a uuid', /^[0-9a-f-]{36}$/.test(body.data.requestId)],
   ['missing action rejected', noAction.ok === false && noAction.error.code === 'MISSING_ACTION'],
   ['unknown action rejected', unknown.ok === false && unknown.error.code === 'UNKNOWN_ACTION'],
+  [
+    'domain functions exposed as globals',
+    typeof context.stampedPurchases === 'function' &&
+      typeof context.totalStampOf === 'function' &&
+      typeof context.provisionSheets === 'function',
+  ],
+  [
+    'stampedPurchases reads sheet-shaped rows',
+    JSON.stringify(context.stampedPurchases([{ jumlah_stamp: '3' }])[0].letters) ===
+      JSON.stringify(['T', 'A', 'T']),
+  ],
 ];
 
 let failed = 0;

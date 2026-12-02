@@ -120,11 +120,12 @@ Semua angka berikut **dihitung**, tidak disimpan (ADR-0006). Ini satu-satunya su
 ```
 total_stamp  = SUM(jumlah_stamp) atas seluruh Purchases milik Member
 
-saldo_reward = floor(total_stamp / 6) − COUNT(Vouchers milik Member
-                                               WHERE status = 'disahkan')
+saldo_reward = floor(total_stamp / 6) − COUNT(Vouchers milik Member)
 
 progres_tatido = total_stamp % 6
 ```
+
+Saldo dikurangi setiap voucher **terbit**, bukan hanya yang disahkan. Kalau hanya voucher yang disahkan yang dihitung, Member bisa menerbitkan voucher tanpa batas tanpa saldonya turun — dan setiap voucher itu adalah hak atas satu kopi gratis. Sejak spec-0002, yang dikurangkan adalah voucher yang tidak berstatus `batal`.
 
 Huruf TATIDO juga diturunkan, bukan disimpan: huruf ke-*n* (berbasis 0) adalah `TATIDO[n % 6]`. Sebuah pembelian dengan `jumlah_stamp = k` mulai pada posisi `total_stamp_sebelum_pembelian` dan menempati `k` huruf berikutnya, melewati batas siklus bila perlu (ADR-0009). Karena tidak ada pembatalan, huruf milik sebuah pembelian **stabil** — penomoran yang dilihat member saat transaksi selalu sama dengan yang dilihat kemudian.
 
