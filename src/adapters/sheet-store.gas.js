@@ -2,7 +2,8 @@
  * Adaptor penyimpanan di atas SpreadsheetApp.
  *
  * Inilah satu-satunya berkas yang menyentuh API Google Sheets. Inti domain
- * hanya melihat kontrak: ensureSheet, readHeaders, appendRow, readRows.
+ * hanya melihat kontrak: createSheet, readHeaders, appendRow, readRows,
+ * deleteRows.
  */
 
 /**
@@ -108,10 +109,15 @@ export function createSheetStore() {
      * Dihapus dari bawah ke atas agar nomor baris di atasnya tidak bergeser
      * di tengah proses. Kalau menghapus dari atas, setiap penghapusan
      * menggeser sisa baris dan nomor yang sudah dihitung jadi salah.
+     *
+     * Sheet yang tidak ada dianggap kesalahan, bukan "tidak ada yang perlu
+     * dihapus": melaporkan nol membuat sheet yang hilang tampak seperti
+     * pembersihan yang berhasil.
      */
     deleteRows: function (name, rowNumbers) {
       var sheet = sheetFor(name);
-      if (!sheet || !rowNumbers.length) return 0;
+      if (!sheet) throw new Error('Sheet tidak dikenal: ' + name);
+      if (!rowNumbers.length) return 0;
 
       var sorted = rowNumbers.slice().sort(function (a, b) {
         return b - a;
@@ -122,12 +128,6 @@ export function createSheetStore() {
       });
 
       return sorted.length;
-    },
-
-    rowCount: function (name) {
-      var sheet = sheetFor(name);
-      if (!sheet) return 0;
-      return Math.max(sheet.getLastRow() - 1, 0);
     },
   };
 }

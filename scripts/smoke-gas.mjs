@@ -225,6 +225,72 @@ check(
 check('trigger installed once', context.pasangTriggerPembersihan() === 1);
 check('trigger is not duplicated', context.pasangTriggerPembersihan() === 0);
 
+// --- a sheet that exists but is blank must not be pinned as ready -------------
+{
+  const blankCtx = { ...context };
+  const blankProps = { SPREADSHEET_ID: 'fake-spreadsheet' };
+  const blankSheets = [];
+  const mkBlank = (name) => {
+    const s = {
+      name,
+      header: [],
+      rows: [],
+      getName: () => name,
+      getLastRow: () => (s.header.length ? s.rows.length + 1 : 0),
+      getLastColumn: () => s.header.length,
+      getRange: () => ({
+        getValues: () => [[], []],
+        setValues: (v) => {
+          s.header = v[0].slice();
+        },
+      }),
+      appendRow: () => {},
+      deleteRow: () => {},
+    };
+    return s;
+  };
+  const blankSpreadsheet = {
+    getSheetByName: (n) => blankSheets.find((s) => s.name === n) || null,
+    getSheets: () => blankSheets,
+    insertSheet: (n) => {
+      const s = mkBlank(n);
+      blankSheets.push(s);
+      return s;
+    },
+  };
+  blankSheets.push(mkBlank('Members'));
+
+  blankCtx.PropertiesService = {
+    getScriptProperties: () => ({
+      getProperty: (k) => blankProps[k] ?? null,
+      setProperty: (k, v) => {
+        blankProps[k] = v;
+      },
+      deleteProperty: (k) => {
+        delete blankProps[k];
+      },
+    }),
+  };
+  blankCtx.SpreadsheetApp = {
+    getActiveSpreadsheet: () => null,
+    openById: () => blankSpreadsheet,
+    getUi: () => ui,
+  };
+
+  vm.createContext(blankCtx);
+  vm.runInContext(code, blankCtx);
+
+  const body = JSON.parse(blankCtx.doGet({ parameter: {} }).text);
+  check(
+    'blank existing sheet is reported as drifted, not missing',
+    body.data.driftedSheets.includes('Members') && !body.data.missingSheets.includes('Members')
+  );
+  check(
+    'a blank sheet does not pin SCHEMA_READY',
+    blankProps.SCHEMA_READY === undefined
+  );
+}
+
 // --- error mapping ----------------------------------------------------------
 const noAction = JSON.parse(context.doPost({ parameter: {} }).text);
 check('missing action rejected', noAction.ok === false && noAction.error.code === 'MISSING_ACTION');

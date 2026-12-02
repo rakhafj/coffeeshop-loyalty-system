@@ -4,8 +4,8 @@
  * Kunci dipakai di sekitar setiap operasi tulis. Apps Script tidak punya
  * transaksi, jadi tanpa kunci dua penulisan bersamaan dapat saling menimpa.
  */
-export function createPlatform(lockTimeoutMs) {
-  var timeout = lockTimeoutMs || 10000;
+export function createPlatform() {
+  var timeout = 10000;
 
   return {
     clock: {

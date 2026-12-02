@@ -71,6 +71,17 @@ describe('skeleton service', () => {
     expect(result.sheetsReady).toBe(false);
   });
 
+  it('reports a sheet that exists but has an empty header as drifted, not missing', () => {
+    const store = createMemoryStore();
+    store.createSheet('Members', []);
+
+    const result = buildService(store).getSkeleton();
+
+    expect(result.driftedSheets).toEqual(['Members']);
+    expect(result.missingSheets).not.toContain('Members');
+    expect(result.sheetsReady).toBe(false);
+  });
+
   it('stamps the response with the injected clock and id', () => {
     const result = buildService(provisioned()).getSkeleton();
 

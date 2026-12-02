@@ -47,11 +47,6 @@ export function createMemoryStore() {
       return zeroBased.length;
     },
 
-    rowCount(name) {
-      const sheet = sheets.get(name);
-      return sheet ? sheet.rows.length : 0;
-    },
-
     /** Hanya untuk tes: membaca header yang tersimpan apa adanya. */
     inspectHeader(name) {
       const sheet = sheets.get(name);

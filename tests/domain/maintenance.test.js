@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { expiredSessionRows, summarize } from '../../src/domain/maintenance.js';
+import { totalStampOf } from '../../src/domain/tatido.js';
 
 describe('expiredSessionRows', () => {
   const now = '2026-01-01T12:00:00.000Z';
@@ -87,7 +88,7 @@ describe('summarize', () => {
     });
 
     expect(summary.vouchersIssued).toBe(3);
-    expect(summary.vouchersRedeemed).toBe(2);
+    expect(summary.vouchersDisahkan).toBe(2);
   });
 
   it('tolerates an empty spreadsheet', () => {
@@ -97,7 +98,7 @@ describe('summarize', () => {
       activeMembers: 0,
       totalStamp: 0,
       vouchersIssued: 0,
-      vouchersRedeemed: 0,
+      vouchersDisahkan: 0,
     });
   });
 });

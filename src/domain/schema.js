@@ -47,10 +47,14 @@ function headerMatches(expected, actual) {
  * Memeriksa keadaan setiap sheet terhadap skema.
  *
  * `missing` berarti sheet belum ada sama sekali dan aman dibuat.
- * `drifted` berarti sheet ada tetapi headernya berbeda. Ini sengaja
- * dipisahkan: sheet yang drifted tidak boleh diperbaiki otomatis, karena
- * menimpa baris pertama akan membuat data di bawahnya kehilangan kolomnya.
- * Pemilik kedai yang memutuskan cara membereskannya.
+ * `drifted` berarti sheet ada tetapi headernya tidak sesuai — termasuk sheet
+ * yang ada tetapi masih kosong. Ini sengaja dipisahkan: sheet yang drifted
+ * tidak boleh diperbaiki otomatis, karena menimpa baris pertama akan membuat
+ * data di bawahnya kehilangan kolomnya. Pemilik kedai yang memutuskan.
+ *
+ * `existingSheetNames` membedakan "belum ada" dari "ada tapi kosong". Tanpa
+ * daftar itu, sheet kosong akan dianggap belum ada dan tidak pernah
+ * dilaporkan sebagai masalah.
  */
 export function checkSchema(existingHeaders, existingSheetNames) {
   const known = existingSheetNames ? new Set(existingSheetNames) : null;
@@ -62,13 +66,13 @@ export function checkSchema(existingHeaders, existingSheetNames) {
     const header = existingHeaders ? existingHeaders[name] : undefined;
     const exists = known ? known.has(name) : header !== undefined;
 
-    if (!exists || (Array.isArray(header) && header.length === 0)) {
+    if (!exists) {
       missing[name] = expected;
       continue;
     }
 
     if (!headerMatches(expected, header)) {
-      drifted[name] = { expected, actual: header || [] };
+      drifted[name] = { expected, actual: Array.isArray(header) ? header : [] };
     }
   }
 

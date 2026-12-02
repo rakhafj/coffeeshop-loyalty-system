@@ -44,6 +44,12 @@ function classify(error) {
  * satu bentuk body saja, dan frontend tetap memakai form-urlencoded agar
  * tidak memicu preflight.
  *
+ * Yang sengaja belum didukung: `e.parameters`, yang menyimpan semua nilai
+ * bila satu nama diulang (`?tag=a&tag=b`). `e.parameter` hanya mengambil
+ * nilai pertama. Aksi yang ada sekarang semuanya menerima nilai tunggal, jadi
+ * belum ada yang membutuhkannya; kalau nanti ada yang butuh (misalnya filter
+ * banyak status), ambil dari `e.parameters` di sini, bukan di pemanggil.
+ *
  * Catatan: `c` dan `sid` dicadangkan Apps Script. Memakainya sebagai nama
  * parameter dapat menghasilkan HTTP 405.
  */

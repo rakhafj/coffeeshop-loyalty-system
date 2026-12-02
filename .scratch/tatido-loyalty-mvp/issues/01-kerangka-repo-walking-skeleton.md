@@ -19,7 +19,7 @@
 - 19 tes domain lulus di Node + Vitest.
 - `npm run smoke` menjalankan `Code.gs` hasil build dengan global Apps Script tiruan: `doGet`, `doPost`, penolakan aksi tidak dikenal, dan pemanggilan fungsi domain lewat nama global semuanya lulus.
 - Pemasangan sheet otomatis diverifikasi: spreadsheet kosong, satu request, lima sheet terbentuk dengan header yang benar, `sheetsReady` bernilai true. Tidak ada langkah manual.
-- Pemasangan ulang idempoten: menjalankan `provisionSheets` dua kali tidak membuat sheet ganda.
+- Pemasangan ulang idempoten: menjalankan `provisionMissingSheets` dua kali tidak membuat sheet ganda.
 - Frontend diverifikasi memakai `POST` form-encoded dengan field `action`, sesuai ADR-0008, dan menangani keadaan belum dikonfigurasi, galat server, serta galat jaringan.
 - `scripts/check-deps.mjs` menjaga agar `src/domain` tidak pernah menyentuh API Google.
 

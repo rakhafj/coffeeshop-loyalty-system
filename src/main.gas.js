@@ -173,10 +173,10 @@ export function menuRingkasan() {
   SpreadsheetApp.getUi().alert(
     'Tatido — Ringkasan',
     [
-      'Member aktif    : ' + summary.activeMembers,
-      'Total stamp     : ' + summary.totalStamp,
-      'Voucher terbit  : ' + summary.vouchersIssued,
-      'Voucher dipakai : ' + summary.vouchersRedeemed,
+      'Member aktif     : ' + summary.activeMembers,
+      'Total stamp      : ' + summary.totalStamp,
+      'Voucher terbit   : ' + summary.vouchersIssued,
+      'Voucher disahkan : ' + summary.vouchersDisahkan,
     ].join('\n'),
     SpreadsheetApp.getUi().ButtonSet.OK
   );
