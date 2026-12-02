@@ -27,9 +27,20 @@ describe('validatePin', () => {
     expect(validatePin('12 34').ok).toBe(false);
   });
 
-  it('rejects an empty or non-string PIN', () => {
+  it('rejects an empty PIN', () => {
     expect(validatePin('').ok).toBe(false);
-    expect(validatePin(1234).ok).toBe(false);
+    expect(validatePin(undefined).ok).toBe(false);
+    expect(validatePin(null).ok).toBe(false);
+  });
+
+  it('accepts a numeric PIN, because callers may send an unquoted value', () => {
+    expect(validatePin(1234).ok).toBe(true);
+    expect(validatePin(1234).value).toBe('1234');
+  });
+
+  it('still rejects a numeric PIN that lost its leading zeros', () => {
+    // 0123 as a number is 123, which is too short to be a valid PIN.
+    expect(validatePin(123).ok).toBe(false);
   });
 });
 

@@ -67,10 +67,20 @@ export function buildDependencies() {
  * A sheet that exists with a different header is left untouched. Overwriting
  * it would orphan the data below, and the shop owner edits these sheets
  * directly (ADR-0012).
+ *
+ * The SCHEMA_READY marker short-circuits the check, but it is only trusted as
+ * long as every sheet is still there. If someone deletes a sheet the marker
+ * would otherwise keep the application convinced it is healthy forever, and
+ * every write would fail with "Unknown sheet". A cheap name check costs one
+ * call and makes the marker self-healing.
  */
 export function provisionMissingSheets(store) {
   var properties = PropertiesService.getScriptProperties();
-  if (properties.getProperty(SCHEMA_READY_KEY) === '1') return [];
+  var markerSet = properties.getProperty(SCHEMA_READY_KEY) === '1';
+
+  if (markerSet && store.hasAllSheets(Object.keys(SHEETS))) {
+    return [];
+  }
 
   var headers = store.readHeaders();
   var existing = Object.keys(headers);
@@ -85,6 +95,8 @@ export function provisionMissingSheets(store) {
 
   if (Object.keys(result.drifted).length === 0) {
     properties.setProperty(SCHEMA_READY_KEY, '1');
+  } else {
+    properties.deleteProperty(SCHEMA_READY_KEY);
   }
 
   return created;

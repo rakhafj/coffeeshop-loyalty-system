@@ -7,6 +7,7 @@ import {
   rewardBalanceAt,
   stampedPurchases,
   totalStampOf,
+  unreadableStampRows,
 } from '../../src/domain/tatido.js';
 
 describe('lettersAt', () => {
@@ -102,5 +103,19 @@ describe('totalStampOf', () => {
 
   it('is zero for a member with no purchases', () => {
     expect(totalStampOf([])).toBe(0);
+  });
+
+  it('skips a corrupted cell instead of returning NaN', () => {
+    // An owner typing "3 pcs" into the sheet must not brick the member's login.
+    expect(totalStampOf([{ jumlah_stamp: 3 }, { jumlah_stamp: '3 pcs' }])).toBe(3);
+    expect(Number.isNaN(totalStampOf([{ jumlah_stamp: 'abc' }]))).toBe(false);
+  });
+
+  it('treats an empty cell as zero', () => {
+    expect(totalStampOf([{ jumlah_stamp: '' }])).toBe(0);
+  });
+
+  it('reports which rows could not be read', () => {
+    expect(unreadableStampRows([{ jumlah_stamp: 2 }, { jumlah_stamp: 'x' }])).toBe(1);
   });
 });

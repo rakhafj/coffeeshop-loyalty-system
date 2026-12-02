@@ -10,11 +10,22 @@
 const PIN_PATTERN = /^\d{4,6}$/;
 const ROUNDS = 250;
 
+/**
+ * Accept a PIN that arrived as a number as well as a string.
+ *
+ * A frontend that sends `pin` in a JSON body, or a spreadsheet cell read back
+ * as a number, yields a number. Rejecting those would break every login for a
+ * caller that forgot to quote it, so digits are accepted in either form. A
+ * numeric PIN shorter than 4 digits is still rejected: leading zeros are lost
+ * the moment it becomes a number, so length can no longer be trusted.
+ */
 export function validatePin(pin) {
-  if (typeof pin !== 'string' || !PIN_PATTERN.test(pin)) {
+  const candidate = typeof pin === 'number' ? String(pin) : pin;
+
+  if (typeof candidate !== 'string' || !PIN_PATTERN.test(candidate)) {
     return { ok: false, reason: 'PIN must be 4 to 6 digits' };
   }
-  return { ok: true, value: pin };
+  return { ok: true, value: candidate };
 }
 
 /**

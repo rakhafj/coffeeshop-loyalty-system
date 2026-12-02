@@ -77,10 +77,48 @@ export function createSheetStore() {
       return headers;
     },
 
+    /**
+     * Cheap existence check: one getSheets call, no range reads.
+     *
+     * Used to validate the SCHEMA_READY marker without paying for a full
+     * header read on every request.
+     */
+    hasAllSheets: function (names) {
+      var present = {};
+      spreadsheet.getSheets().forEach(function (sheet) {
+        present[sheet.getName()] = true;
+      });
+      return names.every(function (name) {
+        return present[name] === true;
+      });
+    },
+
+    /**
+     * Append a row by mapping keys onto the sheet's own header.
+     *
+     * Refuses when the sheet is drifted or empty. Mapping onto a missing
+     * header would silently drop the columns that are not there — a Member
+     * whose phone number never got stored simply registers again on every
+     * login — so a broken sheet must fail loudly instead of corrupting data.
+     */
     appendRow: function (name, row) {
       var sheet = sheetFor(name);
       if (!sheet) throw new Error('Unknown sheet: ' + name);
+
       var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      if (!header.length) {
+        throw new Error('Sheet ' + name + ' has no header; run "Periksa sheet"');
+      }
+
+      var unknown = Object.keys(row).filter(function (key) {
+        return header.indexOf(key) === -1;
+      });
+      if (unknown.length) {
+        throw new Error(
+          'Sheet ' + name + ' is missing columns: ' + unknown.join(', ') + '; run "Periksa sheet"'
+        );
+      }
+
       var values = header.map(function (column) {
         return row[column] === undefined ? '' : row[column];
       });

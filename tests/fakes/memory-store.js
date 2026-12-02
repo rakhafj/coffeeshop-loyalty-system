@@ -16,6 +16,10 @@ export function createMemoryStore() {
       return headers;
     },
 
+    hasAllSheets(names) {
+      return names.every((name) => sheets.has(name));
+    },
+
     appendRow(name, row) {
       const sheet = sheets.get(name);
       if (!sheet) throw new Error(`Sheet tidak dikenal: ${name}`);

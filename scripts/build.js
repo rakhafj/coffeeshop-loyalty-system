@@ -21,6 +21,8 @@ const EXPORTS = {
     'rewardsEarnedAt',
     'rewardBalanceAt',
     'stampedPurchases',
+    'parseStampCount',
+    'unreadableStampRows',
     'totalStampOf',
   ],
   './src/domain/maintenance.js': ['expiredSessionRows', 'summarize'],

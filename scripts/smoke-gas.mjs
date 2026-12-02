@@ -29,13 +29,42 @@ check(
   createdSecond.length === 0 && spreadsheet.sheets.length === 5
 );
 check('SCHEMA_READY marker was set', props.values.SCHEMA_READY === '1');
-check('provisioning skipped verification while marker is set', headerReads === 0);
+// The marker only short-circuits the header read; a cheap name check still
+// runs so the marker self-heals if a sheet disappears (see the deleted-sheet
+// check below).
+check(
+  'provisioning with the marker set reads no headers',
+  headerReads <= 1
+);
 
 delete props.values.SCHEMA_READY;
 context.provisionMissingSheets(store);
 const readsAfterForced = headerReads;
 context.provisionMissingSheets(store);
-check('repeated provisioning reads headers at most once', headerReads === readsAfterForced);
+// With the marker set the second call still does one cheap getSheets to prove
+// the sheets exist, but must not pay for a header range read per sheet.
+check(
+  'a marked-provisioned call costs one getSheets, not a range read per sheet',
+  headerReads - readsAfterForced === 1
+);
+
+// --- the marker must not survive a deleted sheet -----------------------------
+{
+  const removalEnv = await loadGasBundle({ properties: { SPREADSHEET_ID: 'x' } });
+  removalEnv.context.doGet({ parameter: {} });
+  check('marker set after first request', removalEnv.props.values.SCHEMA_READY === '1');
+
+  const index = removalEnv.spreadsheet.sheets.findIndex((s) => s.name === 'Sessions');
+  removalEnv.spreadsheet.sheets.splice(index, 1);
+
+  const after = callGas(removalEnv.context, 'doPost', {
+    parameter: { action: 'signIn', phone: '081200009999', pin: '1234', name: 'Solo' },
+  });
+  check(
+    'a deleted sheet is recreated instead of failing every write',
+    after.ok === true && Boolean(removalEnv.spreadsheet.getSheetByName('Sessions'))
+  );
+}
 
 // --- header drift is reported, never repaired --------------------------------
 const members = spreadsheet.getSheetByName('Members');

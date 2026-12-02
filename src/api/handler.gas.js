@@ -83,10 +83,19 @@ export function parseParams(e) {
  * Building dependencies is inside the try because that is where the lock is
  * taken. If only action dispatch were wrapped, failing to acquire the lock
  * would escape as an unhandled exception instead of a JSON response.
+ *
+ * The action itself also runs inside the lock. Provisioning was previously the
+ * only thing locked, which left the read-then-write in signIn unprotected: two
+ * concurrent registrations of one phone number both saw "no Member" and both
+ * inserted, producing duplicates. Apps Script has no transactions, so the lock
+ * has to span the whole read-modify-write, not just the write.
  */
 export function runAction(params, buildDeps, defaultAction) {
   try {
-    return handleRequest(params, buildDeps(), defaultAction);
+    var deps = buildDeps();
+    return deps.platform.withLock(function () {
+      return handleRequest(params, deps, defaultAction);
+    });
   } catch (error) {
     var classified = classify(error);
     return fail(classified.code, classified.message, classified.retryable);

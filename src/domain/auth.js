@@ -81,6 +81,7 @@ export function createAuthService({ store, clock, newId, digest, hashToken }) {
 
       const pinCheck = validatePin(pin);
       if (!pinCheck.ok) return failure(ERRORS.INVALID_PIN, pinCheck.reason);
+      const pinValue = pinCheck.value;
 
       const member = findMemberByPhone(normalized.value);
 
@@ -96,7 +97,7 @@ export function createAuthService({ store, clock, newId, digest, hashToken }) {
           member_id: memberId,
           nomor_hp: normalized.value,
           nama: cleanName,
-          pin_hash: hashPin({ pin, salt, digest }),
+          pin_hash: hashPin({ pin: pinValue, salt, digest }),
           pin_salt: salt,
           gagal_pin: 0,
           terkunci_sampai: '',
@@ -122,7 +123,7 @@ export function createAuthService({ store, clock, newId, digest, hashToken }) {
       }
 
       const matches = verifyPin({
-        pin,
+        pin: pinValue,
         salt: String(member[COLUMN.pinSalt]),
         expectedHash: String(member[COLUMN.pinHash]),
         digest,
