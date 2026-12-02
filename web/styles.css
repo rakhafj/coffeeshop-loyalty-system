@@ -174,3 +174,25 @@ input:focus-visible {
   margin-top: 1rem;
   color: var(--muted);
 }
+
+/* --- admin panel ---------------------------------------------------------- */
+
+.sukses {
+  margin: 0;
+  padding: 0.6rem 0.7rem;
+  font-size: 0.875rem;
+  color: #1f5130;
+  background: #eaf5ed;
+  border: 1px solid #c3e2cf;
+  border-radius: 0.375rem;
+}
+
+#kartu-member {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+#form-catat {
+  margin-top: 1.25rem;
+}

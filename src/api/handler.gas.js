@@ -102,6 +102,37 @@ export function runAction(params, buildDeps, defaultAction) {
   }
 }
 
+/**
+ * Resolve the Admin for a request from its own ID token.
+ *
+ * Every admin request carries a token; there is no admin session to expire or
+ * to leak (ADR-0002). Returns either `{ ok: true, admin }` or a failure
+ * envelope ready to return to the caller.
+ */
+function requireAdmin(deps, params) {
+  if (!deps.idTokenVerifier || !deps.adminService) {
+    return {
+      ok: false,
+      response: fail('ADMIN_NOT_CONFIGURED', 'Admin sign-in is not configured'),
+    };
+  }
+
+  var verified = deps.idTokenVerifier.verify(params.id_token);
+  if (!verified.ok) {
+    return { ok: false, response: fail(verified.code, verified.message) };
+  }
+
+  var authorised = deps.adminService.verify({ email: verified.email });
+  if (!authorised.ok) {
+    return {
+      ok: false,
+      response: fail(authorised.error.code, authorised.error.message),
+    };
+  }
+
+  return { ok: true, admin: authorised.data.admin };
+}
+
 export function handleRequest(params, deps, defaultAction) {
   var action = params.action || defaultAction;
   if (!action) {
@@ -125,6 +156,33 @@ export function handleRequest(params, deps, defaultAction) {
     if (action === 'profile') {
       var profile = deps.authService.profile({ token: params.token });
       return profile.ok ? ok(profile.data) : fail(profile.error.code, profile.error.message);
+    }
+
+    // --- admin actions: each carries its own Google ID token -----------------
+
+    if (action === 'adminMe') {
+      var who = requireAdmin(deps, params);
+      return who.ok ? ok({ admin: who.admin }) : who.response;
+    }
+
+    if (action === 'findMember') {
+      var finder = requireAdmin(deps, params);
+      if (!finder.ok) return finder.response;
+
+      var found = deps.purchaseService.findMemberByPhone({ phone: params.phone });
+      return found.ok ? ok(found.data) : fail(found.error.code, found.error.message);
+    }
+
+    if (action === 'recordPurchase') {
+      var recorder = requireAdmin(deps, params);
+      if (!recorder.ok) return recorder.response;
+
+      var recorded = deps.purchaseService.record({
+        memberId: params.member_id,
+        amount: params.amount,
+        recordedBy: recorder.admin.email,
+      });
+      return recorded.ok ? ok(recorded.data) : fail(recorded.error.code, recorded.error.message);
     }
 
     return fail('UNKNOWN_ACTION', 'Unknown action: ' + action);

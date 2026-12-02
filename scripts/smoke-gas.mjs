@@ -193,6 +193,112 @@ check('trigger is not duplicated', context.installCleanupTrigger() === 0);
   );
 }
 
+// --- admin auth and purchase recording (tickets 04 and 05) -------------------
+{
+  const staffEnv = await loadGasBundle({ properties: { SPREADSHEET_ID: 'x' } });
+  staffEnv.context.doGet({ parameter: {} });
+  staffEnv.spreadsheet.getSheetByName('Admins').rows.push(['owner@tatido.test', 'Owner', 'ya']);
+
+  const deps = staffEnv.context.buildDependencies();
+  let email = 'owner@tatido.test';
+  let valid = true;
+  deps.idTokenVerifier = {
+    verify: (t) => {
+      if (!t) return { ok: false, code: 'INVALID_TOKEN', message: 'Missing ID token' };
+      if (!valid) return { ok: false, code: 'BAD_SIGNATURE', message: 'Invalid signature' };
+      return { ok: true, email };
+    },
+  };
+  const staffCall = (params) =>
+    JSON.parse(staffEnv.context.handleRequest(params, deps).text);
+
+  check('registered admin is accepted', staffCall({ action: 'adminMe', id_token: 'x' }).ok === true);
+
+  email = 'orang@luar.test';
+  check(
+    'unregistered email is refused',
+    staffCall({ action: 'adminMe', id_token: 'x' }).error.code === 'ADMIN_NOT_REGISTERED'
+  );
+
+  email = 'owner@tatido.test';
+  valid = false;
+  check(
+    'invalid id token is refused',
+    staffCall({ action: 'adminMe', id_token: 'x' }).error.code === 'BAD_SIGNATURE'
+  );
+  valid = true;
+
+  const member = staffCall({ action: 'signIn', phone: '081234567890', pin: '1234', name: 'Budi' });
+  check(
+    'a member token cannot call an admin action',
+    staffCall({ action: 'findMember', phone: '081234567890', token: member.data.token }).error
+      .code === 'INVALID_TOKEN'
+  );
+
+  const found = staffCall({ action: 'findMember', phone: '0812-3456-7890', id_token: 'x' });
+  check('admin can find a member by phone', found.ok === true && found.data.member.name === 'Budi');
+
+  const id = found.data.member.memberId;
+  const first = staffCall({ action: 'recordPurchase', member_id: id, amount: '4', id_token: 'x' });
+  check(
+    'four stamps produce T A T I',
+    JSON.stringify(first.data.letters) === JSON.stringify(['T', 'A', 'T', 'I'])
+  );
+
+  const second = staffCall({ action: 'recordPurchase', member_id: id, amount: '3', id_token: 'x' });
+  check(
+    'one purchase can cross the cycle boundary',
+    JSON.stringify(second.data.letters) === JSON.stringify(['D', 'O', 'T'])
+  );
+  check('stamps are summed, not counted', second.data.totalStamp === 7 && second.data.progress === 1);
+
+  check(
+    'zero stamps is refused',
+    staffCall({ action: 'recordPurchase', member_id: id, amount: '0', id_token: 'x' }).error.code ===
+      'INVALID_AMOUNT'
+  );
+  check(
+    'eleven stamps is refused',
+    staffCall({ action: 'recordPurchase', member_id: id, amount: '11', id_token: 'x' }).error.code ===
+      'INVALID_AMOUNT'
+  );
+
+  const seen = staffCall({ action: 'profile', token: member.data.token });
+  check(
+    'the member sees the new progress',
+    seen.data.profile.totalStamp === 7 && seen.data.profile.progress === 1
+  );
+}
+
+// --- PIN lockout (ticket 03) -------------------------------------------------
+{
+  const lockEnv = await loadGasBundle({ properties: { SPREADSHEET_ID: 'x' } });
+  lockEnv.context.doGet({ parameter: {} });
+  const lockCall = (params) => callGas(lockEnv.context, 'doPost', { parameter: params });
+
+  lockCall({ action: 'signIn', phone: '081234567890', pin: '1234', name: 'Budi' });
+  for (let i = 0; i < 5; i += 1) lockCall({ action: 'signIn', phone: '081234567890', pin: '0000' });
+
+  check(
+    'five failures lock the number',
+    lockCall({ action: 'signIn', phone: '081234567890', pin: '1234' }).error.code ===
+      'ACCOUNT_LOCKED'
+  );
+
+  const row = lockEnv.spreadsheet.getSheetByName('Members').rows[0];
+  check('the failure counter is stored in the Member row', Number(row[5]) === 5);
+  check('the lock timestamp is stored in the Member row', Boolean(row[6]));
+  check('the phone number was not disturbed by the update', row[1] === '+6281234567890');
+
+  row[6] = '2020-01-01T00:00:00.000Z';
+  const unlocked = lockCall({ action: 'signIn', phone: '081234567890', pin: '1234' });
+  check('sign-in works again after the lock expires', unlocked.ok === true);
+  check(
+    'the counter is cleared after a successful sign-in',
+    Number(lockEnv.spreadsheet.getSheetByName('Members').rows[0][5]) === 0
+  );
+}
+
 // --- error mapping ----------------------------------------------------------
 const noAction = callGas(context, 'doPost', { parameter: {} });
 check('missing action rejected', noAction.ok === false && noAction.error.code === 'MISSING_ACTION');

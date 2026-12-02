@@ -34,8 +34,24 @@ export function createFakeSpreadsheet() {
             }
             return out;
           },
+          // Write at the requested position, like the real API. Writing every
+          // value into the header made cell updates corrupt the sheet while
+          // still looking like they worked.
           setValues(values) {
-            sheet.header = values[0].slice();
+            values.forEach((rowValues, rowOffset) => {
+              const sheetRow = r + rowOffset;
+              if (sheetRow === 1) {
+                sheet.header = rowValues.slice();
+                return;
+              }
+              const target = sheet.rows[sheetRow - 2];
+              if (!target) {
+                sheet.rows[sheetRow - 2] = [];
+              }
+              rowValues.forEach((value, colOffset) => {
+                sheet.rows[sheetRow - 2][c - 1 + colOffset] = value;
+              });
+            });
           },
         };
       },

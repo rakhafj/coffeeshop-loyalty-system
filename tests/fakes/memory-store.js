@@ -32,6 +32,15 @@ export function createMemoryStore() {
       return sheet.rows.map((row) => ({ ...row }));
     },
 
+    updateRow(name, index, changes) {
+      const sheet = sheets.get(name);
+      if (!sheet) throw new Error(`Sheet tidak dikenal: ${name}`);
+      if (index < 0 || index >= sheet.rows.length) {
+        throw new Error(`Baris tidak ada: ${name}[${index}]`);
+      }
+      Object.assign(sheet.rows[index], changes);
+    },
+
     deleteRows(name, rowNumbers) {
       const sheet = sheets.get(name);
       if (!sheet) return 0;

@@ -1,7 +1,11 @@
 import { createSheetStore } from './adapters/sheet-store.gas.js';
 import { createPlatform } from './adapters/platform.gas.js';
 import { createCrypto } from './adapters/crypto.gas.js';
+import { createIdTokenVerifier, fetchGoogleCerts } from './adapters/id-token.gas.js';
 import { createAuthService } from './domain/auth.js';
+import { createAdminService } from './domain/admin.js';
+import { createPurchaseService } from './domain/purchase.js';
+import { normalizePhone } from './domain/phone.js';
 import { createSkeletonService } from './domain/skeleton.js';
 import { checkSchema, SHEETS } from './domain/schema.js';
 import { expiredSessionRows, summarize } from './domain/maintenance.js';
@@ -46,6 +50,17 @@ export function buildDependencies() {
   return {
     store: store,
     platform: platform,
+    idTokenVerifier: createIdTokenVerifier({
+      clientId: PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID'),
+      fetchCerts: fetchGoogleCerts,
+    }),
+    adminService: createAdminService({ store: store }),
+    purchaseService: createPurchaseService({
+      store: store,
+      clock: platform.clock,
+      newId: platform.newId,
+      normalizePhone: normalizePhone,
+    }),
     skeletonService: createSkeletonService({
       store: store,
       clock: platform.clock,

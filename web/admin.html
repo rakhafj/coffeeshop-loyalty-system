@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tatido — Panel Admin</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+  </head>
+  <body>
+    <main class="card">
+      <header class="brand">
+        <h1>Panel Admin</h1>
+        <p class="lede">Catat pembelian member Tatido.</p>
+      </header>
+
+      <section id="view-gerbang">
+        <p class="hint">Masuk dengan Google Account yang terdaftar sebagai Admin.</p>
+        <div id="gsi-tombol"></div>
+        <p class="error" id="error-gerbang" role="alert" hidden></p>
+      </section>
+
+      <section id="view-panel" hidden>
+        <p class="sapaan">Masuk sebagai <strong id="nama-admin">—</strong></p>
+
+        <form id="form-cari" novalidate>
+          <label>
+            Nomor HP member
+            <input id="cari-hp" type="tel" inputmode="tel" placeholder="0812 3456 7890" />
+          </label>
+          <button type="submit" id="tombol-cari">Cari</button>
+          <p class="error" id="error-cari" role="alert" hidden></p>
+        </form>
+
+        <section id="kartu-member" hidden>
+          <dl class="status">
+            <dt>Nama</dt>
+            <dd id="member-nama">—</dd>
+            <dt>Nomor HP</dt>
+            <dd id="member-hp">—</dd>
+            <dt>Progres</dt>
+            <dd id="member-progres">—</dd>
+          </dl>
+
+          <div class="stamps" id="member-stamps" aria-label="Progres TATIDO"></div>
+
+          <form id="form-catat" novalidate>
+            <label>
+              Jumlah stamp
+              <input id="jumlah" type="number" min="1" max="10" step="1" value="1" />
+              <span class="hint">Antara 1 sampai 10.</span>
+            </label>
+            <button type="submit" id="tombol-catat">Catat pembelian</button>
+            <p class="error" id="error-catat" role="alert" hidden></p>
+            <p class="sukses" id="sukses-catat" role="status" hidden></p>
+          </form>
+        </section>
+
+        <button type="button" id="tombol-keluar" class="sekunder">Keluar</button>
+      </section>
+
+      <p class="detail" id="detail"></p>
+    </main>
+    <script src="admin.js" type="module"></script>
+  </body>
+</html>

@@ -1,26 +1,50 @@
 import { readFile, writeFile } from 'node:fs/promises';
 
+/**
+ * Inject deploy-time configuration into the static pages.
+ *
+ * Both pages need the API URL; only the admin page needs the Google client ID.
+ * These values differ per environment, so they are injected at deploy time
+ * rather than committed.
+ */
+
 const apiUrl = process.env.API_URL;
-const path = 'web/index.html';
+const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
 
 if (!apiUrl) {
-  console.error('API_URL belum diisi. Frontend akan tampil "Belum dikonfigurasi".');
+  console.error('API_URL is not set; the frontend would show "Belum dikonfigurasi".');
   process.exit(1);
 }
 
-const html = await readFile(path, 'utf8');
-const updated = html.replace(/<body([^>]*)>/, `<body$1 data-api-url="${apiUrl}">`);
+const pages = [
+  { path: 'web/index.html', attributes: { 'data-api-url': apiUrl } },
+  {
+    path: 'web/admin.html',
+    attributes: { 'data-api-url': apiUrl, 'data-google-client-id': googleClientId },
+  },
+];
 
-if (updated === html) {
-  const alreadyHas = /<body[^>]*data-api-url="[^"]*"/.test(html);
-  if (alreadyHas) {
-    await writeFile(path, html.replace(/data-api-url="[^"]*"/, `data-api-url="${apiUrl}"`), 'utf8');
-    console.log(`data-api-url diperbarui: ${apiUrl}`);
-    process.exit(0);
+function setAttribute(tag, name, value) {
+  const existing = new RegExp(`${name}="[^"]*"`);
+  if (existing.test(tag)) return tag.replace(existing, `${name}="${value}"`);
+  return tag.replace(/>$/, ` ${name}="${value}">`);
+}
+
+for (const page of pages) {
+  const html = await readFile(page.path, 'utf8');
+  const bodyMatch = html.match(/<body([^>]*)>/);
+
+  if (!bodyMatch) {
+    console.error(`No <body> tag found in ${page.path}.`);
+    process.exit(1);
   }
-  console.error('Tidak menemukan tag <body> untuk disisipi data-api-url.');
-  process.exit(1);
-}
 
-await writeFile(path, updated, 'utf8');
-console.log(`data-api-url disisipkan: ${apiUrl}`);
+  let tag = bodyMatch[0];
+  for (const [name, value] of Object.entries(page.attributes)) {
+    tag = setAttribute(tag, name, value);
+  }
+
+  const updated = html.replace(bodyMatch[0], tag);
+  await writeFile(page.path, updated, 'utf8');
+  console.log(`${page.path}: injected ${Object.keys(page.attributes).join(', ')}`);
+}

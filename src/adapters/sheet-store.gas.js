@@ -143,6 +143,45 @@ export function createSheetStore() {
     },
 
     /**
+     * Update specific columns of one data row, addressed by its position in
+     * readRows (0 = first data row, which is sheet row 2).
+     *
+     * Only the named columns are written, so unrelated edits by the shop owner
+     * in other columns are left alone. Like appendRow, it refuses to write when
+     * the sheet header is missing or lacks the columns being set.
+     */
+    updateRow: function (name, index, changes) {
+      var sheet = sheetFor(name);
+      if (!sheet) throw new Error('Unknown sheet: ' + name);
+
+      var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      if (!header.length) {
+        throw new Error('Sheet ' + name + ' has no header; run "Periksa sheet"');
+      }
+
+      var keys = Object.keys(changes);
+      var unknown = keys.filter(function (key) {
+        return header.indexOf(key) === -1;
+      });
+      if (unknown.length) {
+        throw new Error(
+          'Sheet ' + name + ' is missing columns: ' + unknown.join(', ') + '; run "Periksa sheet"'
+        );
+      }
+
+      var sheetRow = index + 2;
+      if (sheetRow > sheet.getLastRow()) {
+        throw new Error('Row ' + index + ' does not exist in ' + name);
+      }
+
+      keys.forEach(function (key) {
+        var column = header.indexOf(key) + 1;
+        var value = changes[key] === undefined ? '' : changes[key];
+        sheet.getRange(sheetRow, column).setValues([[value]]);
+      });
+    },
+
+    /**
      * Delete data rows by sheet row number (1 = header).
      *
      * Deletes from the bottom up so the row numbers above do not shift midway.

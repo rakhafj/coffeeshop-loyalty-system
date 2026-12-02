@@ -62,6 +62,22 @@ A sheet whose header does not match the schema is **reported, never repaired** (
 
 Expired sessions are also removed hourly if you install the trigger once: run `installCleanupTrigger` from the Apps Script editor.
 
+## Pages
+
+| Page | Who uses it |
+|---|---|
+| `index.html` | Members: sign in with phone + PIN, see TATIDO progress |
+| `admin.html` | Admins: sign in with Google, find a member, record a purchase |
+
+Opening the admin panel needs two more Script Properties and a secret:
+
+| Name | Where it goes | What it is |
+|---|---|---|
+| `GOOGLE_CLIENT_ID` | Script Property **and** the `TATIDO_GOOGLE_CLIENT_ID` repo secret | the OAuth client ID the admin page signs in with |
+| `TATIDO_GOOGLE_CLIENT_ID` | GitHub secret | injected into `admin.html` as `data-google-client-id` at deploy |
+
+Create the OAuth client in Google Cloud Console → Credentials → OAuth client ID → Web application, and add your Pages URL as an authorised JavaScript origin. Then run `adminMe` once from the Apps Script editor to grant the `UrlFetchApp` scope used to fetch Google's signing keys.
+
 ## Who can see the data
 
 The spreadsheet **is** an access boundary. Anyone with view access to it can read every sheet, including member phone numbers, admin emails, and session token hashes. View access does not let them change data through the API — every authorization check happens server-side — but it does let them read the raw rows. Share the spreadsheet only with people who should see that data.

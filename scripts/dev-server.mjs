@@ -113,11 +113,15 @@ async function handleStatic(res, pathname) {
       return readFile(target);
     });
 
-    // Frontend mencari API dari data-api-url pada <body>. Di produksi atribut
-    // itu disuntikkan saat deploy; saat lokal kita arahkan ke /api di server
-    // ini, agar tidak perlu menyunting berkas yang dilacak git.
-    if (relative === 'index.html' && typeof file === 'string') {
-      file = file.replace(/<body([^>]*)>/, '<body$1 data-api-url="/api">');
+    // Frontend finds the API from data-api-url on <body>. In production that
+    // attribute is injected at deploy time; locally we point it at /api on this
+    // server, so no tracked file has to be edited.
+    if (typeof file === 'string' && (relative === 'index.html' || relative === 'admin.html')) {
+      const googleClientId = process.env.GOOGLE_CLIENT_ID || '';
+      file = file.replace(
+        /<body([^>]*)>/,
+        `<body$1 data-api-url="/api" data-google-client-id="${googleClientId}">`
+      );
     }
 
     res.writeHead(200, { 'Content-Type': MIME[extname(target)] || 'application/octet-stream' });
