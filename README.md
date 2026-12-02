@@ -68,31 +68,61 @@ The spreadsheet **is** an access boundary. Anyone with view access to it can rea
 
 ## Testing
 
-Two loops, for two different questions.
+There are two loops, and they answer different questions. Use the first one most of the time.
 
-### Fast loop: `npm run dev`
+| | `npm run dev` | `/dev` deployment |
+|---|---|---|
+| Runs on | your machine, Node | Google's servers, Apps Script |
+| Spreadsheet | fake, in memory | a real Google Sheet |
+| Speed | instant | a few seconds per `clasp push` |
+| Proves | UI, request/response shape, your logic | real `SpreadsheetApp`, quotas, locking |
+
+### Loop 1 — `npm run dev` (use this one while building)
 
 ```bash
-npm run dev     # build, then serve on http://localhost:8787
+npm run dev
 ```
 
-Serves `web/` and runs the **real** handlers — `parseParams`, `runAction`, error mapping — against an in-memory fake spreadsheet. Good for UI work and for request/response shape. Change a file, refresh the browser.
+You should see:
 
-What it does **not** prove: real `SpreadsheetApp` behaviour, quotas, and locking across executions. Those only exist in Apps Script.
+```
+Build selesai: dist/apps-script/Code.gs
+Sheet siap: ya
+Aplikasi lokal: http://localhost:8787
+API lokal    : http://localhost:8787/api
+```
 
-### Real loop: the `/dev` deployment
+Then open **http://localhost:8787**. The page calls the API and shows `Terhubung`, the sheet count, and a timestamp. If you see `Belum dikonfigurasi`, the page was opened as a file instead of through the server.
 
-Use a throwaway spreadsheet so mistakes never touch member data.
+What is actually running: the same `Code.gs` you deploy, loaded into Node with `SpreadsheetApp`, `PropertiesService`, `LockService` and friends replaced by fakes. So the request pipeline — `parseParams`, `runAction`, error codes — is genuinely the production code. Only the spreadsheet is fake.
+
+Iterate by editing and refreshing. For `web/` changes that is enough; for `src/` changes re-run `npm run dev`, because the bundle is rebuilt on start.
+
+You can also curl it:
+
+```bash
+curl http://localhost:8787/api
+curl -X POST -d "action=skeleton" http://localhost:8787/api
+```
+
+If port 8787 is taken, run `PORT=8788 npm run dev`.
+
+**What this cannot tell you:** that the real spreadsheet behaves the same. Field types, date handling, quotas, and locking between separate executions only exist in Apps Script. That is what loop 2 is for.
+
+### Loop 2 — the `/dev` deployment (run before you ship)
+
+Use a **throwaway spreadsheet**, so a mistake never touches member data.
 
 1. Create a test spreadsheet, copy its ID from the URL.
-2. In Apps Script → Project Settings → Script Properties, set `SPREADSHEET_ID` to that test ID. Because the web app has no active document, `openById` wins and the deployment reads the test sheet even though the script is bound to the real one.
+2. Apps Script → Project Settings → Script Properties → set `SPREADSHEET_ID` to that test ID.
+   Why this works: the deployed web app has no active document, so `openById` is used and this property wins even though the script is bound to the production sheet (ADR-0011).
 3. `npm run build && npx clasp push`
-4. Deploy → **Test deployments** → copy the URL ending in `/dev`. It runs the most recently saved code and is only reachable by editors, so it never affects customers.
-5. Reload the `/dev` URL after each `clasp push`. No new version, no real deploy.
+4. Deploy → **Test deployments** → copy the URL ending in `/dev`.
+5. Reload that `/dev` URL after each `clasp push`. It always serves the most recently saved code, is only reachable by editors, and never creates a version customers can see.
 
-When you are done, point `SPREADSHEET_ID` back at the production spreadsheet. Forgetting this is the one way to mix test and real data, so it is worth a note to yourself.
+**When you are done, set `SPREADSHEET_ID` back to the production spreadsheet.** This is the only way test and real data can mix, and no code prevents it.
 
-`clasp run <functionName>` also exists for invoking a single function once, but it needs extra OAuth setup and does not exercise the web app path, so the `/dev` URL is usually faster.
+`clasp run <functionName>` also exists for calling one function once, but it needs extra OAuth setup and skips the web app path entirely, so `/dev` is usually faster.
 
 ## Deploy
 

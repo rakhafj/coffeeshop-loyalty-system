@@ -129,7 +129,7 @@ async function handleStatic(res, pathname) {
 
 await boot();
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
 
   if (url.pathname === API_PATH) {
@@ -143,7 +143,19 @@ createServer(async (req, res) => {
   }
 
   await handleStatic(res, url.pathname);
-}).listen(PORT, () => {
+});
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`Port ${PORT} sudah dipakai.`);
+    console.error(`Hentikan proses lain, atau jalankan dengan port lain:`);
+    console.error(`  PORT=8788 npm run dev`);
+    process.exit(1);
+  }
+  throw error;
+});
+
+server.listen(PORT, () => {
   console.log(`Aplikasi lokal: http://localhost:${PORT}`);
   console.log(`API lokal    : http://localhost:${PORT}${API_PATH}`);
 });
