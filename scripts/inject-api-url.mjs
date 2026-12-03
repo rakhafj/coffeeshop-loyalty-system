@@ -16,6 +16,15 @@ if (!apiUrl) {
   process.exit(1);
 }
 
+// Worth shouting about: the admin page deploys fine without this, but its
+// Google button silently never appears, which is hard to diagnose later.
+if (!googleClientId) {
+  console.warn(
+    'GOOGLE_CLIENT_ID is not set. admin.html will deploy without the Google button. ' +
+      'Set the TATIDO_GOOGLE_CLIENT_ID repository secret.'
+  );
+}
+
 const pages = [
   { path: 'web/index.html', attributes: { 'data-api-url': apiUrl } },
   {

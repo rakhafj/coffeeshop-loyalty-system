@@ -83,10 +83,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Inject API URL into the frontend
+      - name: Inject deploy configuration into the frontend
         run: node scripts/inject-api-url.mjs
         env:
           API_URL: ${{ secrets.TATIDO_API_URL }}
+          # Injected into admin.html as data-google-client-id. Without it the
+          # admin page cannot render the Google button, even when the server
+          # side has GOOGLE_CLIENT_ID set as a Script Property — they are two
+          # different values in two different places.
+          GOOGLE_CLIENT_ID: ${{ secrets.TATIDO_GOOGLE_CLIENT_ID }}
 
       - uses: actions/configure-pages@v4
 
