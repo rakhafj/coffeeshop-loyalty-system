@@ -114,6 +114,18 @@ await writeFile(
         executeAs: 'USER_DEPLOYING',
         access: 'ANYONE_ANONYMOUS',
       },
+      // Declared explicitly rather than inferred. Without this the editor can
+      // fail with "An unknown error has occurred" the first time a function
+      // calls UrlFetchApp, because the scope was never requested up front.
+      // Listing it makes the authorization prompt appear on that first run.
+      //
+      // The spreadsheet scope is the full one, not `.currentonly`: as a web app
+      // the script resolves its spreadsheet through openById, and `currentonly`
+      // would only grant the container while it is open in the editor.
+      oauthScopes: [
+        'https://www.googleapis.com/auth/spreadsheets',
+        'https://www.googleapis.com/auth/script.external_request',
+      ],
     },
     null,
     2
