@@ -120,6 +120,7 @@ export async function loadGasBundle(options = {}) {
   const props = createFakeProperties(properties);
   const uiCalls = [];
   const installedTriggers = [];
+  let revokedAuth = 0;
   const alerts = [];
 
   const ui = {
@@ -196,6 +197,10 @@ export async function loadGasBundle(options = {}) {
     },
     ScriptApp: {
       getProjectTriggers: () => installedTriggers,
+      invalidateAuth: () => {
+        revokedAuth += 1;
+        return undefined;
+      },
       newTrigger: (handler) => ({
         timeBased: () => ({
           everyHours: () => ({
@@ -213,7 +218,16 @@ export async function loadGasBundle(options = {}) {
   vm.createContext(context);
   vm.runInContext(code, context);
 
-  return { context, spreadsheet, props, uiCalls, alerts, installedTriggers, code };
+  return {
+    context,
+    spreadsheet,
+    props,
+    uiCalls,
+    alerts,
+    installedTriggers,
+    code,
+    authRevokedTimes: () => revokedAuth,
+  };
 }
 
 /** Menjalankan handler dan membawa hasilnya sebagai objek, bukan teks. */

@@ -58,6 +58,7 @@ const EXPORTS = {
     'cleanExpiredSessions',
     'installCleanupTrigger',
     'setupAuthorization',
+    'resetAuthorization',
   ],
 };
 

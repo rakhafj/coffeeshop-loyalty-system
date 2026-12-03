@@ -239,6 +239,23 @@ export function openAppMenu() {
 }
 
 /**
+ * Drop every granted authorization, so the next run asks again.
+ *
+ * Google does not re-prompt just because the manifest gained a scope: the
+ * script keeps whatever was granted the first time it was authorized. After a
+ * scope is added, the only reliable way to get the consent screen is to revoke
+ * and run again. This exists so that step does not need the account settings
+ * page.
+ *
+ * Run this, then run setupAuthorization. The prompt appears on that next run.
+ */
+export function resetAuthorization() {
+  ScriptApp.invalidateAuth();
+  Logger.log('Authorization revoked. Now run setupAuthorization to grant it again.');
+  return 'revoked';
+}
+
+/**
  * One-time setup: request every scope the deployment needs, then report state.
  *
  * Run this once from the Apps Script editor after deploying. It exists because
