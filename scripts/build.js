@@ -43,7 +43,7 @@ const EXPORTS = {
   './src/adapters/sheet-store.gas.js': ['createSheetStore'],
   './src/adapters/platform.gas.js': ['createPlatform'],
   './src/adapters/crypto.gas.js': ['createCrypto'],
-  './src/adapters/id-token.gas.js': ['createIdTokenVerifier', 'fetchGoogleCerts'],
+  './src/adapters/id-token.gas.js': ['createIdTokenVerifier', 'fetchTokenInfo'],
   './src/api/handler.gas.js': ['handleRequest', 'parseParams', 'runAction'],
   './src/main.gas.js': [
     'doGet',

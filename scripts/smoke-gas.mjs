@@ -202,13 +202,22 @@ check('trigger is not duplicated', context.installCleanupTrigger() === 0);
   const deps = staffEnv.context.buildDependencies();
   let email = 'owner@tatido.test';
   let valid = true;
-  deps.idTokenVerifier = {
-    verify: (t) => {
-      if (!t) return { ok: false, code: 'INVALID_TOKEN', message: 'Missing ID token' };
-      if (!valid) return { ok: false, code: 'BAD_SIGNATURE', message: 'Invalid signature' };
-      return { ok: true, email };
+  // Swap the network call, not the verifier: the real verify() logic (aud,
+  // iss, exp, email) must still run against these claims.
+  deps.idTokenVerifier = staffEnv.context.createIdTokenVerifier({
+    clientId: 'test-client-id',
+    fetchTokenInfo: () => {
+      if (!valid) return { error: 'invalid_token' };
+      return {
+        aud: 'test-client-id',
+        iss: 'https://accounts.google.com',
+        exp: String(Math.floor(Date.now() / 1000) + 3600),
+        email,
+        email_verified: 'true',
+      };
     },
-  };
+    now: () => Date.now(),
+  });
   const staffCall = (params) =>
     JSON.parse(staffEnv.context.handleRequest(params, deps).text);
 
@@ -224,7 +233,7 @@ check('trigger is not duplicated', context.installCleanupTrigger() === 0);
   valid = false;
   check(
     'invalid id token is refused',
-    staffCall({ action: 'adminMe', id_token: 'x' }).error.code === 'BAD_SIGNATURE'
+    staffCall({ action: 'adminMe', id_token: 'x' }).error.code === 'INVALID_TOKEN'
   );
   valid = true;
 

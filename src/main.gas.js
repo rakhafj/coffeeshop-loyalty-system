@@ -1,7 +1,7 @@
 import { createSheetStore } from './adapters/sheet-store.gas.js';
 import { createPlatform } from './adapters/platform.gas.js';
 import { createCrypto } from './adapters/crypto.gas.js';
-import { createIdTokenVerifier, fetchGoogleCerts } from './adapters/id-token.gas.js';
+import { createIdTokenVerifier, fetchTokenInfo } from './adapters/id-token.gas.js';
 import { createAuthService } from './domain/auth.js';
 import { createAdminService } from './domain/admin.js';
 import { createPurchaseService } from './domain/purchase.js';
@@ -52,7 +52,7 @@ export function buildDependencies() {
     platform: platform,
     idTokenVerifier: createIdTokenVerifier({
       clientId: PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID'),
-      fetchCerts: fetchGoogleCerts,
+      fetchTokenInfo: fetchTokenInfo,
     }),
     adminService: createAdminService({ store: store }),
     purchaseService: createPurchaseService({
@@ -268,11 +268,12 @@ export function setupAuthorization() {
   var lines = [];
 
   try {
-    var certs = fetchGoogleCerts();
-    var keyCount = (certs && certs.keys ? certs.keys.length : 0);
-    lines.push('Google signing keys: ' + keyCount);
+    // A deliberately invalid token: any answer at all proves the endpoint is
+    // reachable and that the external_request scope has been granted.
+    fetchTokenInfo('probe');
+    lines.push('Google tokeninfo reachable: yes');
   } catch (error) {
-    lines.push('Could not fetch Google signing keys: ' + error.message);
+    lines.push('Could not reach Google tokeninfo: ' + error.message);
   }
 
   var clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
