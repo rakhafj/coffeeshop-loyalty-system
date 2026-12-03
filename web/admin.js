@@ -91,8 +91,16 @@ async function handleCredential(response) {
   els.adminName.textContent = payload.data.admin.name || payload.data.admin.email;
 }
 
-function renderGoogleButton() {
-  if (!window.google || !GOOGLE_CLIENT_ID) {
+/**
+ * Render the Google button, waiting for the GSI client if needed.
+ *
+ * The GSI script is loaded with `async defer`, so it frequently finishes after
+ * this module runs. Calling the renderer once at startup therefore raced the
+ * script and left the page showing "not configured" forever, even though the
+ * client ID was present. Retrying on load and on a short timer removes the race.
+ */
+function renderWhenReady(attempt = 0) {
+  if (!GOOGLE_CLIENT_ID) {
     showError(
       els.gateError,
       'GOOGLE_CLIENT_ID belum diisi pada halaman ini, jadi tombol Google tidak bisa tampil.'
@@ -100,15 +108,26 @@ function renderGoogleButton() {
     return;
   }
 
-  window.google.accounts.id.initialize({
-    client_id: GOOGLE_CLIENT_ID,
-    callback: handleCredential,
-  });
-  window.google.accounts.id.renderButton(els.buttonHost, {
-    theme: 'outline',
-    size: 'large',
-    text: 'signin_with',
-  });
+  if (window.google && window.google.accounts && window.google.accounts.id) {
+    showError(els.gateError, '');
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: handleCredential,
+    });
+    window.google.accounts.id.renderButton(els.buttonHost, {
+      theme: 'outline',
+      size: 'large',
+      text: 'signin_with',
+    });
+    return;
+  }
+
+  if (attempt >= 40) {
+    showError(els.gateError, 'Tombol Google gagal dimuat. Muat ulang halaman.');
+    return;
+  }
+
+  setTimeout(() => renderWhenReady(attempt + 1), 250);
 }
 
 // --- search and record ------------------------------------------------------
@@ -175,4 +194,4 @@ els.signOut.addEventListener('click', () => {
   if (window.google) window.google.accounts.id.disableAutoSelect();
 });
 
-renderGoogleButton();
+renderWhenReady();
