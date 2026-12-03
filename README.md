@@ -76,7 +76,9 @@ Opening the admin panel needs two more Script Properties and a secret:
 | `GOOGLE_CLIENT_ID` | Script Property **and** the `TATIDO_GOOGLE_CLIENT_ID` repo secret | the OAuth client ID the admin page signs in with |
 | `TATIDO_GOOGLE_CLIENT_ID` | GitHub secret | injected into `admin.html` as `data-google-client-id` at deploy |
 
-Create the OAuth client in Google Cloud Console → Credentials → OAuth client ID → Web application, and add your Pages URL as an authorised JavaScript origin. Then run `adminMe` once from the Apps Script editor to grant the `UrlFetchApp` scope used to fetch Google's signing keys.
+Create the OAuth client in Google Cloud Console → Credentials → OAuth client ID → Web application, and add your Pages URL as an authorised JavaScript origin.
+
+Then open the Apps Script editor and run **`setupAuthorization`** once from the function picker. It requests the scopes the deployment needs — in particular `UrlFetchApp`, which fetches Google's signing keys and is only requested the first time it is used — and prints a short report of what is configured. If you skip it, the first admin sign-in fails with an authorization error rather than a useful message.
 
 ## Who can see the data
 

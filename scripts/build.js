@@ -57,6 +57,7 @@ const EXPORTS = {
     'openAppMenu',
     'cleanExpiredSessions',
     'installCleanupTrigger',
+    'setupAuthorization',
   ],
 };
 
@@ -88,7 +89,15 @@ const glue = [
   '// Berkas hasil build. Jangan diedit langsung; sunting src/ lalu jalankan npm run build.',
   bundle.outputFiles[0].text,
   '',
-  ...allNames.map((name) => `var ${name} = ${GLOBAL_NAME}.${name};`),
+  // Entry points must be function DECLARATIONS, not `var x = fn`.
+  // Apps Script only lists declared functions in the editor's Run picker and
+  // resolves menu items and triggers by declared name. A `var` holding a
+  // function works when the platform calls it by name, but it is invisible in
+  // the editor — which made setup impossible, because there was nothing to run
+  // to grant the UrlFetchApp scope used for fetching Google's signing keys.
+  ...allNames.map(
+    (name) => `function ${name}() {\n  return ${GLOBAL_NAME}.${name}.apply(null, arguments);\n}`
+  ),
   '',
 ].join('\n');
 

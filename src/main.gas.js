@@ -239,6 +239,55 @@ export function openAppMenu() {
 }
 
 /**
+ * One-time setup: request every scope the deployment needs, then report state.
+ *
+ * Run this once from the Apps Script editor after deploying. It exists because
+ * the web app runs as the owner, so the scopes are granted for the whole
+ * script — and the one people forget is `UrlFetchApp`, which is only requested
+ * the first time something actually calls it. Without running this, the first
+ * admin sign-in fails with an authorization error instead of a useful message.
+ */
+export function setupAuthorization() {
+  var lines = [];
+
+  try {
+    var certs = fetchGoogleCerts();
+    var keyCount = (certs && certs.keys ? certs.keys.length : 0);
+    lines.push('Google signing keys: ' + keyCount);
+  } catch (error) {
+    lines.push('Could not fetch Google signing keys: ' + error.message);
+  }
+
+  var clientId = PropertiesService.getScriptProperties().getProperty('GOOGLE_CLIENT_ID');
+  lines.push('GOOGLE_CLIENT_ID: ' + (clientId ? 'set' : 'MISSING'));
+
+  var hasSpreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  lines.push('SPREADSHEET_ID: ' + (hasSpreadsheetId ? 'set' : 'MISSING'));
+
+  try {
+    var store = createSheetStore();
+    var created = provisionMissingSheets(store);
+    lines.push(created.length ? 'Sheets created: ' + created.join(', ') : 'Sheets already present');
+
+    var admins = store.readRows('Admins');
+    var active = admins.filter(function (row) {
+      var value = String(row.aktif === undefined ? '' : row.aktif).trim().toLowerCase();
+      return value === '' || ['1', 'true', 'ya', 'yes', 'y'].indexOf(value) !== -1;
+    });
+    lines.push('Admins registered: ' + admins.length + ' (' + active.length + ' active)');
+    if (!active.length) {
+      lines.push('Add at least one row to the Admins sheet before signing in.');
+    }
+  } catch (error) {
+    lines.push('Sheet check failed: ' + error.message);
+  }
+
+  var report = lines.join('\n');
+  Logger.log(report);
+  return report;
+}
+
+/**
  * Install the hourly session cleanup trigger. Idempotent: it will not add a
  * second trigger when one already exists.
  */
